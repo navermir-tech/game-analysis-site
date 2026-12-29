@@ -66,13 +66,13 @@ details.test input{width:90px;font:16px inherit;background:#10142e;color:#fff;bo
 .tabs button{border:1px solid var(--line);background:transparent;border-radius:8px 8px 0 0;padding:8px 14px;min-height:40px}
 .tabs .note{flex:1;align-self:center;margin-left:10px;font-size:12px;line-height:1.35;color:var(--muted)}
 .tabs button.on{background:rgba(231,196,109,.16);border-color:var(--gold)}
-#pool{height:560px;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-right:6px;align-content:start}
-.pcard{position:relative;text-align:left;border-radius:10px;padding:10px 10px 10px 44px;min-height:118px;background:linear-gradient(160deg,var(--spell),#141c42);border:2px solid var(--gold2)}
+#pool{height:560px;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:4px 6px 4px 4px;align-content:start;grid-auto-rows:max-content}
+.pcard{position:relative;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;border-radius:10px;padding:10px 10px 10px 44px;min-height:118px;background:linear-gradient(160deg,var(--spell),#141c42);border:2px solid var(--gold2)}
 .pcard.summon{background:linear-gradient(160deg,var(--summon),#123423)}
 .pcard.comp{background:linear-gradient(160deg,#3b2a5a,#221838);padding-left:10px}
 .pcard.arti{background:linear-gradient(160deg,#4a3416,#2a1d0b);padding-left:10px}
 .pcard.maple{border-color:var(--maple)}
-.pcard.sel{box-shadow:0 0 0 3px #fff,0 0 18px rgba(255,255,255,.4)}
+.pcard.sel{padding-bottom:28px;box-shadow:0 0 0 3px #fff,0 0 18px rgba(255,255,255,.4)}
 .pcard .cost{position:absolute;left:8px;top:8px;width:28px;height:28px;border-radius:50%;background:#2c66ff;display:grid;place-items:center;font-weight:700;font-size:15px;border:2px solid #cfe0ff}
 .pcard .nm{font-weight:700;font-size:15px;line-height:1.2}
 .pcard .aim{font-size:12px;color:#ffe9b0;margin:3px 0}
