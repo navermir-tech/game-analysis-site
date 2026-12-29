@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>마법약 수업 프로토타입</title>
+<meta name="claude:search" content="마법약 수업 웹게임 프로토타입: 메이플스토리 × 해리 포터 콜라보 금요일 출석 수업. 스네이프 교수가 낸 마법약의 특징 카드를 읽고 선반에서 성질이 맞는 재료를 골라 가마솥에 넣는 3분 1인 추리 조합 미니게임. 도마 손질, 원을 그려 젓기, 불 세기, 교과서 메모, O·E·A·P·D·T 성적표.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 촛불 켠 지하 마법약 교실, 김 오르는 가마솥 앞에서 카드와 선반을 번갈아 보는 조용한 추리
+COLOUR and TYPE: 어두운 돌벽 + 양피지 카드·레시피 표(먹색 글씨), 포인트는 물약 초록과 금색. Gaegu(손글씨) 제목·숫자 + Noto Sans KR
+LAYOUT: 1280×720 고정 무대를 화면에 맞춰 축소 (iframe에 그대로 넣기 위함)
+*/
+:root{--bg:#141b19;--panel:rgba(12,18,16,.72);--ink:#2a2118;--parch:#efe3c3;--parch2:#e2d2a8;--txt:#f1ebdc;--muted:#b3b8ab;--line:rgba(241,235,220,.22);--gold:#e8c35a;--acc:#7fd38a;--bad:#ff6f5c;--warn:#ffb347}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#090d0c;color:var(--txt);font:15px/1.45 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{cursor:default}
+#wrap{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:absolute;left:50%;top:50%;margin:-360px 0 0 -640px;width:1280px;height:720px;flex:none;transform-origin:center center;overflow:hidden;border-radius:6px;background:radial-gradient(120% 100% at 50% 0%,#24312c 0%,#151d1a 55%,#0c1110 100%);box-shadow:0 20px 80px rgba(0,0,0,.6)}
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block}
+.hand{font-family:"Gaegu","Nanum Pen Script",cursive;font-weight:700;letter-spacing:.3px}
+.btn{background:linear-gradient(#34443d,#222f2a);border:1px solid var(--line);border-radius:10px;padding:9px 16px;min-height:42px;font-weight:600;transition:transform .08s,border-color .15s,opacity .15s}
+.btn:hover:not(:disabled){border-color:var(--txt)}.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.4}
+.btn.gold{background:linear-gradient(#f4d77e,#c49a37);color:#2b1e05;border-color:#ffe9a6}
+.btn.big{min-height:56px;font-size:21px}
+.btn.small{min-height:34px;padding:5px 12px;font-size:13px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:6px 11px;min-height:38px;font-size:13.5px}
+.seg button.on{border-color:var(--txt);background:rgba(241,235,220,.16);color:#fff}
+.seg button:disabled{opacity:.35}
+.seg.sm button{min-height:30px;padding:3px 10px}
+.box{border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--panel)}
+.box h3{margin:0 0 8px;font-size:14px;color:var(--gold);font-weight:700}
+.note{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.kbd{display:inline-block;border:1px solid #7d8a80;border-bottom-width:3px;border-radius:6px;padding:0 5px;font-size:11.5px;color:#fff;background:#25332e;margin-right:2px;line-height:1.45;font-family:"Noto Sans KR",sans-serif;font-weight:600}
+
+/* 로비 */
+#lobby{padding:22px 36px;grid-template-columns:1.1fr .9fr;gap:26px}
+#lobby.on{display:grid}
+#lobby .lcol,#lobby .rcol{display:flex;flex-direction:column;gap:8px;min-height:0}
+#lobby .box{padding:9px 14px}
+#lobby h1{font-size:58px;line-height:1;margin:0;color:#fff}
+#lobby .sub{color:var(--muted);margin:0;font-size:13.5px}
+.hero{height:210px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#1b2421;flex:none}
+.hero canvas{width:100%;height:100%;display:block}
+.howto{margin:0;padding-left:20px;font-size:13.5px;color:#dcd8cc;display:flex;flex-direction:column;gap:3px}
+.howto b{color:#fff}
+.keysbox .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px;color:var(--muted)}
+.keys b{color:var(--txt);font-weight:600;white-space:nowrap}
+details.test summary{cursor:pointer;color:var(--muted);font-size:13.5px}
+details.test label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;margin-top:6px;color:var(--muted)}
+details.test input[type=checkbox]{width:18px;height:18px}
+details.test[open]{position:absolute;right:40px;bottom:26px;width:470px;background:#17211e;z-index:5}
+
+/* 게임 */
+#cv{position:absolute;inset:0;width:1280px;height:720px;display:block}
+#top{position:absolute;left:0;right:0;top:0;height:52px;display:grid;grid-template-columns:1fr 280px 1fr auto;gap:16px;align-items:center;padding:0 16px;background:linear-gradient(#18221f,rgba(20,28,25,.85));border-bottom:1px solid var(--line);z-index:2}
+#cls{display:flex;gap:10px;align-items:baseline;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
+#cls b{font-size:18px;color:#fff}
+#cls span+span::before{content:"·";margin-right:10px;color:#6b746c}
+#timer{position:relative;height:26px;border-radius:13px;background:#0b100e;border:1px solid var(--line);overflow:hidden;text-align:center}
+#timer i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#5fae6b,#a9dc8e)}
+#timer span{position:relative;font:700 18px/24px Gaegu,cursive;color:#0d1a12}
+#timer.low i{background:var(--bad);animation:blink .5s steps(2) infinite}
+#timer.low span{color:#fff}
+#timer.off{opacity:.5}
+@keyframes blink{50%{opacity:.4}}
+#tries{display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:13px;color:var(--muted)}
+#tries em{font-style:normal;display:flex;gap:5px}
+#tries em i{width:15px;height:15px;border-radius:50%;border:2px solid var(--gold)}
+#tries em i.used{background:var(--gold)}
+#tries em i.now{box-shadow:0 0 0 3px rgba(232,195,90,.35)}
+
+.parch{background:linear-gradient(170deg,var(--parch),var(--parch2));color:var(--ink);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.45),inset 0 0 30px rgba(120,90,40,.25)}
+#card{position:absolute;left:14px;top:62px;width:300px;height:476px;padding:12px 16px;overflow:hidden;display:flex;flex-direction:column}
+#card .lab{font-size:11.5px;color:#7a6a4a;font-weight:700;margin-top:8px}
+#card small.lab{margin-top:0}
+#pName{margin:0;font-size:32px;line-height:1.05;color:#2a1a0c}
+#pLook{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}
+#pLook dt{color:#7a6a4a;font-weight:700}
+#pLook dd{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13.5px;font-weight:700;background:#3a2c1a;color:#f6ecd2}
+#card .chip{font-size:15px;padding:3px 11px}
+#pSnape{margin:3px 0 0;font-size:13.5px;font-style:italic;color:#3a2c1a;border-left:3px solid #8a7a5a;padding-left:8px}
+#memo{position:absolute;left:14px;top:548px;width:300px;height:160px;display:flex;flex-direction:column;gap:6px}
+#memoBtn{text-align:left;border:1px dashed #a08a5a;background:rgba(80,60,30,.35);border-radius:10px;padding:8px 12px;color:var(--txt)}
+#memoBtn small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+#memoBtn.pick{border-color:var(--gold);background:rgba(232,195,90,.2);animation:glow 1s ease-in-out infinite}
+#memoBtn.used{opacity:.45}
+@keyframes glow{50%{box-shadow:0 0 14px rgba(232,195,90,.7)}}
+#memoText{flex:1;background:#d8c9a0;color:#3a2a14;border-radius:8px;padding:6px 10px;font-size:19px;line-height:1.2;transform:rotate(-1deg);display:none}
+#memoText.on{display:block}
+#prof{position:absolute;left:338px;top:62px;width:552px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+.tok{flex:none;width:40px;height:40px;border-radius:50%;background:#1c2420;border:2px solid #6a8a70;color:#cfe0cf;display:grid;place-items:center;font-weight:700;font-size:17px}
+#bubble{background:rgba(241,235,220,.94);color:#22190f;border-radius:12px;padding:7px 12px;font-size:14px;max-width:470px;position:relative;opacity:0;transition:opacity .25s}
+#bubble.on{opacity:1}
+#bubble::before{content:"";position:absolute;left:-7px;top:13px;border:7px solid transparent;border-left:0;border-right-color:rgba(241,235,220,.94)}
+#stirBox{position:absolute;left:326px;top:150px;width:92px;padding:8px 6px;border-radius:12px;background:var(--panel);border:1px solid var(--line);text-align:center}
+#stirBox[hidden]{display:none}
+#stirArrow{font-size:46px;line-height:1;color:var(--gold)}
+#stirDots{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:6px 0}
+#stirDots i{width:20px;height:20px;border-radius:50%;border:2px solid var(--gold);background:var(--gold);font-style:normal;font-size:12px;line-height:16px;color:#2b1e05;font-weight:700}
+#stirDots i.done{background:transparent;color:transparent;border-color:rgba(232,195,90,.35)}
+#stirDots i.cur{box-shadow:0 0 0 3px rgba(255,255,255,.5)}
+#stirHint{font-size:11.5px;color:var(--muted);line-height:1.3}
+#stirBox.full{border-color:var(--acc)}
+#stirBox.full #stirArrow{color:var(--acc)}
+#board{position:absolute;left:700px;top:118px;width:196px;height:246px;border-radius:12px;background:linear-gradient(#7a5434,#5e3f25);border:2px solid #9a6e44;padding:8px 10px;box-shadow:0 6px 18px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:6px;transition:opacity .2s}
+#board.off{opacity:.38}
+#board.on{border-color:var(--gold)}
+#board.on.hot{animation:glow 1.1s ease-in-out infinite}
+.bh{display:flex;justify-content:space-between;align-items:baseline}
+.bh b{font-size:15px}
+#bState{font-size:11.5px;color:#f1dfbf}
+#bBody{flex:1;display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:#f5ead2}
+#bBody .bing{display:flex;align-items:center;gap:8px;font-weight:700}
+#bBody canvas{width:46px;height:46px;flex:none}
+.mbtn{display:block;width:100%;text-align:left;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);border-radius:8px;padding:5px 10px;min-height:32px;font-size:13.5px}
+.mbtn:hover{border-color:#fff}
+.mbtn.answer{box-shadow:0 0 0 2px #7fd38a}
+.linkbtn{background:none;border:0;color:#f1dfbf;text-decoration:underline;font-size:12px;padding:2px;align-self:flex-start}
+.gbar{position:relative;height:26px;border-radius:13px;background:#2a1c10;border:1px solid rgba(255,255,255,.3);overflow:hidden}
+.gbar .zone{position:absolute;top:0;bottom:0;background:rgba(127,211,138,.55)}
+.gbar .needle{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 6px #000}
+.gbar .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#c8a0e0,#8a4ab0)}
+.pdots{display:flex;gap:5px}
+.pdots i{width:14px;height:14px;border-radius:50%;border:2px solid #f1dfbf}
+.pdots i.ok{background:#7fd38a;border-color:#7fd38a}.pdots i.mid{background:var(--warn);border-color:var(--warn)}.pdots i.no{background:var(--bad);border-color:var(--bad)}
+#fireBox{position:absolute;left:430px;top:450px;width:240px;display:flex;gap:6px;justify-content:center;align-items:center;font-size:12.5px;color:var(--muted)}
+#fireBox button{border:1px solid var(--line);background:rgba(0,0,0,.35);border-radius:8px;min-height:32px;padding:3px 12px;font-size:13px}
+#fireBox button.on{border-color:var(--warn);background:rgba(255,150,60,.3);color:#fff}
+#fireBox button.flash{animation:glow .6s ease-in-out infinite}
+#wandBtn{position:absolute;left:700px;top:376px;width:196px;min-height:54px}
+#wandBtn:not(:disabled){background:linear-gradient(#f4d77e,#c49a37);color:#2b1e05;border-color:#ffe9a6;animation:glow 1.2s ease-in-out infinite}
+#recipe{position:absolute;left:910px;top:62px;width:356px;height:414px;padding:10px 14px;display:flex;flex-direction:column}
+#recipe h3{margin:0 0 6px;font-size:15px;color:#4a3a1c}
+#rList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;flex:1;min-height:0}
+#rList li{display:grid;grid-template-columns:26px 58px 1fr;gap:6px;align-items:center;border-radius:7px;padding:3px 6px;font-size:13.5px;border:1px solid transparent;min-height:30px}
+#rList li .n{font:700 18px/1 Gaegu,cursive;text-align:center}
+#rList li .ty{font-weight:700;color:#5a4628;white-space:nowrap}
+#rList li .st{color:#6a5a40;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rList li .st b{color:#24180c}
+#rList li.cur{background:rgba(255,255,255,.5);border-color:#8a6a3a}
+#rList li.ok .st{color:#2f6a36}
+#rList li.zero .st{color:#a03020}
+#rList li.sub{grid-template-columns:26px 1fr;font-size:12.5px;min-height:24px;color:#6a5a40}
+#rList li.sub .st{font-size:12.5px}
+#rList li.pick{cursor:pointer;border-color:#c49a37;background:rgba(232,195,90,.25)}
+#rList .pm{display:inline-block;font-size:11px;background:#8a5a2a;color:#fff;border-radius:5px;padding:0 5px;margin-left:4px;font-weight:700}
+#rHint{margin:4px 0 0;font-size:12px;color:#6a5a40}
+#shelf{position:absolute;left:326px;top:486px;width:940px;height:224px;display:flex;gap:8px;justify-content:center}
+.col{flex:1;max-width:190px;display:flex;flex-direction:column;gap:4px;border-radius:10px;padding:4px 5px 6px;background:linear-gradient(rgba(60,40,24,.6),rgba(40,26,16,.75));border:1px solid rgba(150,110,70,.35);transition:opacity .2s}
+.col h4{margin:0;font-size:12px;font-weight:700;color:#e6d2ad;text-align:center;white-space:nowrap}
+.col.dim{opacity:.5}
+.col.cur{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 18px rgba(232,195,90,.25);opacity:1}
+.col.filled{opacity:.35}
+.item{position:relative;display:flex;align-items:center;gap:6px;border-radius:8px;padding:2px 6px 2px 2px;min-height:60px;background:rgba(0,0,0,.25);border:1px solid transparent;cursor:grab;touch-action:none}
+.item canvas{width:52px;height:52px;flex:none}
+.item .nm{font-size:12.5px;line-height:1.25;font-weight:600}
+.item .tr{display:none;font-size:11.5px;color:var(--gold)}
+#shelf.peek .col.cur .item .tr{display:block}
+.item:hover{border-color:rgba(255,255,255,.45)}
+.item.tried{opacity:.3;cursor:default;text-decoration:line-through}
+.item.inside{opacity:.28;cursor:default}
+.col.dim .item{cursor:help}
+.item.answer::after{content:"정답";position:absolute;right:3px;top:2px;font-size:10px;background:#2f8a46;color:#fff;border-radius:4px;padding:0 4px}
+.item .k{position:absolute;left:3px;top:2px;font-size:10px;color:#e6d2ad;background:rgba(0,0,0,.5);border-radius:4px;padding:0 4px}
+#tip{position:absolute;z-index:6;pointer-events:none;background:#f3e8cc;color:var(--ink);border-radius:10px;padding:8px 12px;box-shadow:0 8px 20px rgba(0,0,0,.5);min-width:170px;max-width:250px;font-size:13px}
+#tip b{font-size:15px}
+#tip .ty{color:#7a6a4a;font-size:12px;margin-left:6px}
+#tip .nt{margin-top:5px;font-size:12px;color:#5a4628;font-style:italic}
+#ghost{position:absolute;z-index:7;pointer-events:none;width:64px;height:64px;margin:-32px 0 0 -32px}
+#ghost[hidden],#tip[hidden]{display:none}
+#banner{position:absolute;left:0;right:0;top:300px;text-align:center;font-size:46px;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 24px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s;z-index:4}
+#banner.on{opacity:1}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,10,8,.65);z-index:8}
+.overlay[hidden]{display:none}
+.overlay .box{background:#18231f;text-align:center;min-width:330px}
+.overlay h2{margin:0 0 6px;font-size:38px}
+.overlay .row{justify-content:center;margin-top:12px}
+#focusHint{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:rgba(0,0,0,.8);padding:7px 16px;border-radius:999px;font-size:13.5px;z-index:9}
+
+/* 결과 */
+#result{padding:34px 46px;grid-template-columns:1.05fr .95fr;gap:30px}
+#result.on{display:grid}
+.rleft,.rright{display:flex;flex-direction:column;gap:12px;min-height:0}
+#resHead{display:flex;align-items:center;gap:20px}
+#resHead .gl{font:700 120px/0.9 Gaegu,cursive;width:130px;text-align:center}
+#resHead .gl.O{color:#ffd96a}#resHead .gl.E{color:#a9e2a0}#resHead .gl.A{color:#9fd3f0}#resHead .gl.P{color:#e0c8a0}#resHead .gl.D{color:#d0a090}#resHead .gl.T{color:#ff8a70}
+#resHead h2{margin:0;font-size:26px}
+#resHead p{margin:2px 0 0;color:var(--muted);font-size:14px}
+#resHead .sc{font:700 40px/1 Gaegu,cursive;color:#fff}
+#resTable{border-collapse:collapse;width:100%;font-size:14px}
+#resTable th,#resTable td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+#resTable td.v{text-align:right;white-space:nowrap;font-weight:700}
+#resTable td.d{color:var(--muted);font-size:12.5px}
+#resTable tr.tot td{font-weight:700;color:#fff;border-bottom:0;font-size:17px}
+#resNote{margin:0;color:var(--warn);font-size:13.5px}
+#resReward{font-size:14px;display:flex;flex-direction:column;gap:5px}
+#resReward .note{margin:0}
+#resReward .good{color:#ffd96a}
+#resLog{margin:0 0 8px;max-height:200px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#d7dccf;white-space:pre-wrap;background:#0f1513;border-radius:8px;padding:8px 10px;-webkit-user-select:text;user-select:text}
+#copyMsg{margin-left:10px;font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+
+<section id="lobby" class="screen on">
+  <div class="lcol">
+    <h1 class="hand">마법약 수업</h1>
+    <p class="sub">메이플스토리 × 해리 포터 · 금요일 출석 수업 · 세베루스 스네이프 교수 · 3분 1인 추리 조합 · 게임성 검증용 프로토타입</p>
+    <div class="hero"><canvas id="heroCv" width="680" height="210"></canvas></div>
+    <div class="box">
+      <h3>이렇게 해요</h3>
+      <ol class="howto">
+        <li><b>특징 카드</b>의 성질 목록을 읽어요. 레시피 표에는 칸 종류만 있어요.</li>
+        <li>선반에서 재료에 마우스를 올려 성질 2개를 봐요. <b>두 성질이 모두 카드에 있는 재료</b>가 정답이에요. 하나만 있으면 함정.</li>
+        <li>정답을 끌어서 가마솥에 넣어요. 같은 칸에서 두 번 틀리면 그 칸은 0점, 0점 칸이 3개면 가마솥이 녹아요.</li>
+        <li>손질 표시 칸은 도마에서 빻기·썰기·즙 내기 중 골라 손질하고, 젓기 표시가 뜨면 방향과 횟수대로 저어요.</li>
+        <li>다 채우면 지팡이로 마무리. 점수는 재료 60 + 손질 20 + 젓기·불 20이에요.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="rcol">
+    <div class="box"><h3>수업 날</h3><div class="seg" id="daySeg"></div><p class="note" id="dayNote"></p></div>
+    <div class="box"><h3>단계 (이벤트 주차)</h3><div class="seg" id="stageSeg"></div></div>
+    <div class="box"><h3>오늘의 마법약</h3><div class="seg" id="potSeg"></div><p class="note" id="potNote"></p></div>
+    <button class="btn gold big" id="startBtn">수업 시작</button>
+    <div class="box keysbox">
+      <h3>조작</h3>
+      <div class="keys">
+        <b>마우스</b><span>재료를 끌어 가마솥에 (두 번 클릭도 됨) · 가마솥 위에서 누른 채 원을 그려 젓기</span>
+        <b><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> <span class="kbd">Shift</span></b><span>지금 칸 후보 넣기 (도마에서는 손질법) · Shift를 누르고 있으면 후보 성질이 다 보임</span>
+        <b><span class="kbd">←</span><span class="kbd">→</span> <span class="kbd">Space</span></b><span>꾹 눌러 반시계·시계로 젓기 · 도마에서 손질</span>
+        <b><span class="kbd">M</span><span class="kbd">F</span><span class="kbd">Enter</span></b><span>교과서 메모 · 불에서 내리기 (3단계는 <span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> 불 세기) · 지팡이 · <span class="kbd">Esc</span> 일시정지</span>
+      </div>
+    </div>
+    <details class="box test"><summary>테스트 설정</summary>
+      <label>게임 속도 <span class="seg sm" id="speedSeg"></span></label>
+      <label>제한 시간 3분 <input type="checkbox" id="timerChk" checked></label>
+      <label>정답 표시 (테스트용, 성적과 상관없음) <input type="checkbox" id="ansChk"></label>
+      <label>오늘 도전 횟수·도감 <button class="btn small" id="resetBtn">처음으로 되돌리기</button></label>
+    </details>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <canvas id="cv"></canvas>
+  <div id="top">
+    <div id="cls"><b>마법약</b><span>세베루스 스네이프 교수</span><span id="clsStage"></span><span id="clsMode"></span></div>
+    <div id="timer"><i></i><span>3:00</span></div>
+    <div id="tries"><span>오늘 도전</span><em></em></div>
+    <button class="btn small" id="pauseBtn">일시정지 <span class="kbd">Esc</span></button>
+  </div>
+  <div id="card" class="parch">
+    <small class="lab">특징 카드 · 오늘의 마법약</small>
+    <h2 id="pName" class="hand"></h2>
+    <dl id="pLook"></dl>
+    <div class="lab">성질</div>
+    <div id="pTraits" class="chips"></div>
+    <div class="lab">교수의 말</div>
+    <p id="pSnape"></p>
+  </div>
+  <div id="memo">
+    <button id="memoBtn"><b>낡은 교과서 메모</b> <span class="kbd">M</span><small>도전마다 한 번, 칸 하나의 정답과 손질법을 봐요. 쓰면 이번 도전 최고 성적은 E</small></button>
+    <div id="memoText" class="hand"></div>
+  </div>
+  <div id="prof"><span class="tok">스</span><div id="bubble"></div></div>
+  <div id="stirBox" hidden><div id="stirArrow" class="hand"></div><div id="stirDots"></div><div id="stirHint"></div></div>
+  <div id="board" class="off">
+    <div class="bh"><b>도마</b><span id="bState"></span></div>
+    <div id="bBody"></div>
+  </div>
+  <div id="fireBox"></div>
+  <button class="btn" id="wandBtn" disabled>지팡이 휘두르기 <span class="kbd">Enter</span></button>
+  <div id="recipe" class="parch"><h3>레시피 표</h3><ol id="rList"></ol><p id="rHint"></p></div>
+  <div id="shelf"></div>
+  <div id="tip" hidden></div>
+  <div id="ghost" hidden></div>
+  <div id="banner" class="hand"></div>
+  <div id="pause" class="overlay" hidden><div class="box"><h2 class="hand">일시정지</h2><p class="note">시간이 멈춰 있어요.</p><div class="row"><button class="btn gold" id="resumeBtn">계속하기</button><button class="btn" id="quitBtn">수업 나가기</button></div></div></div>
+  <div id="focusHint" hidden>화면을 한 번 클릭하면 키보드로 조작할 수 있어요</div>
+</section>
+
+<section id="result" class="screen">
+  <div class="rleft">
+    <div id="resHead"></div>
+    <table id="resTable"></table>
+    <p id="resNote"></p>
+  </div>
+  <div class="rright">
+    <div class="box"><h3>보상</h3><div id="resReward"></div></div>
+    <div class="box"><h3>이번 도전 기록</h3><pre id="resLog"></pre><button class="btn small" id="copyBtn">기록 복사</button><span id="copyMsg"></span></div>
+    <div class="row"><button class="btn gold" id="againBtn">다시 하기</button><button class="btn" id="exitBtn">나가기</button></div>
+  </div>
+</section>
+
+</div></div>
+
+<script>
+"use strict";
+{
+// ===== 수치와 데이터 (기획서 5-4 마법약 수업. 기획서에 수치가 없는 곳은 '가안') =====
+const CFG = {
+  timeLimit: 180,          // 제한 시간 3분
+  attempts: 3,             // 수업 날 도전 3번, 가장 좋은 성적을 기록
+  pts: { ing: 60, prep: 20, stirFire: 20 }, // 재료 60 + 손질 20 + 젓기·불 20. 손질 없는 약은 손질 몫을 재료에 더함
+  stirShareWithFire: 10,   // 가안: 불이 나오는 3단계는 젓기 10 + 불 10
+  secondTry: 0.5,          // 가안: 한 번 틀리고 두 번째에 맞히면 그 칸 재료 점수의 절반
+  maxWrong: 2,             // 같은 칸에서 두 번 틀리면 0점, 정답이 저절로 들어감
+  meltZeros: 3,            // 0점 칸이 3개면 가마솥이 녹음 (T)
+  stirPenalty: 0.4,        // 가안: 젓기 한 번 틀릴 때마다(반대 방향·더 젓기·덜 젓기) 젓기 점수 40%씩 깎임 (12/18 밸런스 시뮬 뒤 0.3→0.4)
+  memoCap: 'E',            // 교과서 메모를 쓰면 최고 성적 E
+  oHand: { stage: 3, min: 0.9 }, // 가안(12/18): 3단계는 손 몫(손질·젓기·불 40점)의 90%(36점) 이상이어야 O. 못 미치면 90점이 넘어도 E
+  // 손질 손맛 (가안). q = 0~1, 손질 방법이 맞을 때 그 칸 손질 점수 = q
+  prep: {
+    pound: { name: '빻기', key: '1', period: 1.25, presses: 3, tol: 0.1 },  // 바늘이 오르내릴 때 초록 칸(막대의 10%)에서 3번 누르기 (12/18: 초록 칸 20%→10%)
+    slice: { name: '썰기', key: '2', period: 0.9, presses: 3, tol: 0.1 },   // 칼이 더 빠르게 오감, 초록 칸에서 3번 누르기
+    juice: { name: '즙 내기', key: '3', fill: 1.5, band: [0.75, 0.80], soft: 0.1 }, // 누르고 있다가 초록 칸에서 떼기. 끝까지 누르면 즙이 튐(0). soft: 칸 밖으로 이만큼 벗어나면 손맛 0 (12/18: 0.68~0.86→0.73~0.82, 3단계 O 조정: 칸 →0.75~0.80, soft 0.25→0.1. 즙 내기는 3단계에만 나옴)
+  },
+  stirTurnSec: 0.9,        // 키보드로 젓기: 꾹 누르면 0.9초에 한 바퀴
+  fire: { names: ['약', '중', '강'], start: 2, flare: [12, 20] }, // 3단계만. 가안: 불은 '강'으로 시작하고 12~20초마다 한 단계 흔들림 (12/18 3단계 O 조정: 16~26→12~20초)
+  dt: 1 / 60,
+};
+
+const GRADES = [ // 성적표. 다른 수업도 이 표를 기준으로 쓴다
+  { g: 'O', name: '우수', min: 90, house: 50, cur: 30 },
+  { g: 'E', name: '기대 이상', min: 75, house: 40, cur: 25 },
+  { g: 'A', name: '합격', min: 60, house: 30, cur: 20 },
+  { g: 'P', name: '미흡', min: 40, house: 20, cur: 15 },
+  { g: 'D', name: '형편없음', min: 20, house: 10, cur: 15 },
+  { g: 'T', name: '트롤', min: 0, house: 5, cur: 15 },
+];
+
+const STAGES = [
+  { n: 1, weeks: '1~2주차' },
+  { n: 2, weeks: '3~4주차' },
+  { n: 3, weeks: '5주차부터' },
+];
+
+const SLOT_TYPES = ['액체', '식물', '동물', '광물', '마무리'];
+
+// 재료: 성질 2개. 같은 재료는 어느 약에서나 성질이 같다. shape는 아이콘 모양(일반 도형)
+const INGREDIENTS = [
+  // 액체
+  { id: 'lethe', name: '레테의 강물', traits: ['망각', '맑음'], shape: 'flask', color: '#8fd0ff' },
+  { id: 'spring', name: '맑은 샘물', traits: ['맑음', '차가움'], shape: 'flask', color: '#d6f1ff' },
+  { id: 'dragonblood', name: '용의 피', traits: ['열', '힘'], shape: 'flask', color: '#9b1b1b' },
+  { id: 'redpot', name: '빨간 포션', traits: ['회복', '체력'], shape: 'potion', color: '#e23b3b' },
+  { id: 'bluepot', name: '파란 포션', traits: ['회복', '마나'], shape: 'potion', color: '#3a6be0' },
+  { id: 'orangepot', name: '주황 포션', traits: ['체력', '단맛'], shape: 'potion', color: '#f08a2c' },
+  { id: 'manaelixir', name: '마나 엘릭서', traits: ['마나', '집중'], shape: 'potion', color: '#6a4be0' },
+  { id: 'elixir', name: '엘릭서', traits: ['회복', '완전'], shape: 'potion', color: '#c070d8' },
+  { id: 'ink', name: '검은 잉크', traits: ['어둠', '끈적'], shape: 'flask', color: '#2a2633' },
+  { id: 'salamander', name: '불도마뱀 피', traits: ['열', '불꽃'], shape: 'flask', color: '#ff6a1a' },
+  { id: 'hellebore', name: '헬레보어 시럽', traits: ['진정', '순수'], shape: 'flask', color: '#a8d8a0' },
+  { id: 'poppysyrup', name: '양귀비 시럽', traits: ['진정', '잠'], shape: 'flask', color: '#d0506a' },
+  { id: 'wormwood', name: '쑥 우린 물', traits: ['쓴맛', '슬픔'], shape: 'flask', color: '#7a8a4a' },
+  { id: 'slugslime', name: '민달팽이 점액', traits: ['끈적', '축축함'], shape: 'drop', color: '#9fbf5a' },
+  // 식물
+  { id: 'valsprig', name: '쥐오줌풀 가지', traits: ['잠', '진정'], shape: 'sprig', color: '#6fa86a' },
+  { id: 'nettle', name: '말린 쐐기풀', traits: ['진정', '따끔'], shape: 'leaf', color: '#5c7f3c' },
+  { id: 'fluxweed', name: '플럭스위드', traits: ['변신', '흐름'], shape: 'curl', color: '#4fb3a0' },
+  { id: 'mistletoe', name: '겨우살이 열매', traits: ['망각', '겨울'], shape: 'berry', color: '#f1f0dc' },
+  { id: 'holly', name: '호랑가시 열매', traits: ['겨울', '따끔'], shape: 'berry', color: '#d02b2b' },
+  { id: 'valroot', name: '쥐오줌풀 뿌리', traits: ['진정', '어둠'], shape: 'root', color: '#a8814f' },
+  { id: 'asphodel', name: '아스포델 뿌리 가루', traits: ['죽음', '어둠'], shape: 'powder', color: '#e6dcc0' },
+  { id: 'sopophorous', name: '잠 콩', traits: ['잠', '깊음'], shape: 'bean', color: '#6a4a8a', note: '단단해서 칼이 미끄러진다. 누르면 즙이 많이 나온다' },
+  { id: 'poppyseed', name: '양귀비 씨앗', traits: ['잠', '작음'], shape: 'seed', color: '#3c3a40' },
+  { id: 'aconite', name: '투구꽃', traits: ['독', '어둠'], shape: 'flower', color: '#5a4ab0' },
+  { id: 'knotgrass', name: '마디풀', traits: ['풀빛', '마디'], shape: 'leaf', color: '#7fae3f' },
+  { id: 'daisy', name: '데이지 뿌리', traits: ['작음', '풀빛'], shape: 'root', color: '#cdbb8a' },
+  { id: 'waterweed', name: '물풀', traits: ['흐름', '축축함'], shape: 'curl', color: '#2f8f7f' },
+  // 동물
+  { id: 'snakefang', name: '뱀 송곳니', traits: ['해독', '따끔'], shape: 'fang', color: '#f2efe2' },
+  { id: 'wolftooth', name: '늑대 이빨', traits: ['따끔', '사나움'], shape: 'fang', color: '#d6cdb3' },
+  { id: 'hornslug', name: '뿔달팽이', traits: ['끈적', '치유'], shape: 'shell', color: '#b07a3a' },
+  { id: 'porcupine', name: '고슴도치 가시', traits: ['가시', '해독'], shape: 'spike', color: '#6a5a4a' },
+  { id: 'porcupowder', name: '고슴도치 가시 가루', traits: ['가시', '해독'], shape: 'powder', color: '#8a7a6a' },
+  { id: 'lacewing', name: '풀잎날개파리', traits: ['날개', '풀빛'], shape: 'wing', color: '#8fd06a' },
+  { id: 'batwing', name: '박쥐 날개', traits: ['날개', '어둠'], shape: 'wing', color: '#3d2c40' },
+  { id: 'leech', name: '거머리', traits: ['끈적', '피'], shape: 'worm', color: '#5a2c2c' },
+  { id: 'bicorn', name: '바이콘 뿔', traits: ['변신', '힘'], shape: 'horn', color: '#3a3a4a' },
+  { id: 'bicornpowder', name: '바이콘 뿔 가루', traits: ['변신', '힘'], shape: 'powder', color: '#55556a' },
+  { id: 'trollclaw', name: '트롤 발톱', traits: ['힘', '둔함'], shape: 'claw', color: '#7a8a6a' },
+  { id: 'boomslang', name: '붐슬랭 껍질', traits: ['껍질', '흐름'], shape: 'skin', color: '#5aa05a' },
+  { id: 'snakeshed', name: '뱀 허물', traits: ['껍질', '마름'], shape: 'skin', color: '#cfc6a2' },
+  { id: 'hair', name: '머리카락', traits: ['모습', '변신'], shape: 'hair', color: '#4a3020' },
+  { id: 'cathair', name: '고양이 털', traits: ['모습', '털'], shape: 'hair', color: '#e8a040' },
+  { id: 'unicorn', name: '유니콘 뿔 가루', traits: ['순수', '고요'], shape: 'powder', color: '#f6f6ff' },
+  { id: 'feather', name: '흰 깃털', traits: ['순수', '가벼움'], shape: 'feather', color: '#ffffff' },
+  // 광물
+  { id: 'moonstone', name: '월장석', traits: ['달빛', '고요'], shape: 'crystal', color: '#cfd8ff' },
+  { id: 'opal', name: '오팔', traits: ['달빛', '반짝임'], shape: 'crystal', color: '#f0c8e8' },
+  { id: 'philstone', name: '연금술사의 돌', traits: ['정화', '회복'], shape: 'stone', color: '#e04848' },
+  { id: 'crystal', name: '빛나는 수정', traits: ['정화', '빛'], shape: 'crystal', color: '#a8f0ff' },
+];
+
+// 마법약. slots: 레시피 표 칸(위에서부터). ans 정답, trap 함정(성질 1개만 카드에 있음), wrong 엉뚱한 재료(카드에 없음)
+// prep: 손질이 필요한 칸의 정답 손질법. stirAfter: 이 칸 다음에 젓기. offFireBefore: 이 칸 앞에서 불에서 내리기
+// 정답 재료·순서·손질·젓기·불은 기획서. 특징 카드 성질과 함정·엉뚱한 재료는 망각의 묘약(기획서 예시)을 빼고 가안
+const POTIONS = [
+  {
+    id: 'forget', name: '망각의 묘약', stage: 1, maple: false, note: '원작 1학년 마법약',
+    look: { 색: '맑고 옅은 하늘색', 냄새: '비 온 뒤 냇물 냄새', 효과: '마신 사람이 최근 일을 잊는다' },
+    card: ['망각', '맑음', '잠', '진정', '겨울'], color: '#9fd3f0',
+    snape: '1학년도 만드는 약이다. 실수하면 변명은 없다.',
+    slots: [
+      { type: '액체', ans: 'lethe', trap: 'spring', wrong: 'dragonblood' },
+      { type: '식물', ans: 'valsprig', trap: 'nettle', wrong: 'fluxweed' },
+      { type: '마무리', ans: 'mistletoe', trap: 'holly', wrong: 'bicornpowder' },
+    ],
+    stirAfter: 1, stir: ['cw', 'cw', 'cw'],
+  },
+  {
+    id: 'elixir', name: '엘릭서', stage: 1, maple: true, note: '메이플 오리지날. 연금술사의 돌은 메이플 전문기술 재료',
+    look: { 색: '보랏빛이 도는 맑은 분홍', 냄새: '달콤한 약초 냄새', 효과: '체력과 마나를 한 번에 채운다' },
+    card: ['맑음', '차가움', '회복', '체력', '마나', '정화'], color: '#d98fe0',
+    snape: '메이플 세계의 회복약이라더군. 순서만 지키면 된다.',
+    slots: [
+      { type: '액체', ans: 'spring', trap: 'lethe', wrong: 'dragonblood' },
+      { type: '액체', ans: 'redpot', trap: 'orangepot', wrong: 'ink' },
+      { type: '액체', ans: 'bluepot', trap: 'manaelixir', wrong: 'slugslime' },
+      { type: '마무리', ans: 'philstone', trap: 'crystal', wrong: 'bicornpowder' },
+    ],
+    stirAfter: 2, stir: ['cw', 'cw'],
+  },
+  {
+    id: 'boil', name: '종기 치료약', stage: 2, maple: false, note: '원작 1학년 첫 수업. 고슴도치 가시를 불에서 내리기 전에 넣으면 가마솥이 녹는다',
+    look: { 색: '맑은 연분홍', 냄새: '쌉쌀한 풀 냄새', 효과: '종기를 가라앉힌다' },
+    card: ['진정', '따끔', '해독', '치유', '끈적', '가시'], color: '#f3a7b5',
+    snape: '송곳니는 가루가 될 때까지 빻아라. 고슴도치 가시는 반드시 불에서 내린 다음이다.',
+    slots: [
+      { type: '식물', ans: 'nettle', trap: 'valsprig', wrong: 'fluxweed' },
+      { type: '동물', ans: 'snakefang', trap: 'wolftooth', wrong: 'lacewing', prep: 'pound' },
+      { type: '동물', ans: 'hornslug', trap: 'slugslime', wrong: 'bicornpowder' },
+      { type: '마무리', ans: 'porcupine', trap: 'holly', wrong: 'mistletoe', hot: true },
+    ],
+    stirAfter: 2, stir: ['cw', 'cw'], offFireBefore: 3,
+  },
+  {
+    id: 'peace', name: '평화의 묘약', stage: 2, maple: false, note: '원작 5학년 O.W.L. 시험 마법약',
+    look: { 색: '은빛 김이 오르는 맑은 물빛', 냄새: '희미한 밤꽃 냄새', 효과: '불안과 흥분을 가라앉힌다' },
+    card: ['달빛', '고요', '진정', '순수', '가시', '해독'], color: '#cfe6f5',
+    snape: '월장석은 곱게, 가루가 될 때까지. 덜 빻은 돌은 약을 망친다.',
+    slots: [
+      { type: '광물', ans: 'moonstone', trap: 'opal', wrong: 'philstone', prep: 'pound' },
+      { type: '액체', ans: 'hellebore', trap: 'poppysyrup', wrong: 'dragonblood' },
+      { type: '동물', ans: 'porcupowder', trap: 'snakefang', wrong: 'leech' },
+      { type: '마무리', ans: 'unicorn', trap: 'feather', wrong: 'bicornpowder' },
+    ],
+    stirAfter: 1, stir: ['ccw', 'ccw', 'ccw'],
+  },
+  {
+    id: 'power', name: '파워 엘릭서', stage: 2, maple: true, note: '메이플 오리지날. 메이플 회복약 + 원작 재료',
+    look: { 색: '짙은 금빛', 냄새: '달군 쇠 냄새', 효과: '체력과 마나를 가득 채우고 잠깐 힘이 솟는다' },
+    card: ['회복', '완전', '열', '힘', '정화'], color: '#f2c14e',
+    snape: '엘릭서에 용의 피라니. 메이플 사람들은 대담하군. 다섯 번 젓는 걸 잊지 마라.',
+    slots: [
+      { type: '액체', ans: 'elixir', trap: 'redpot', wrong: 'lethe' },
+      { type: '액체', ans: 'dragonblood', trap: 'salamander', wrong: 'slugslime' },
+      { type: '마무리', ans: 'philstone', trap: 'crystal', wrong: 'mistletoe' },
+    ],
+    stirAfter: 1, stir: ['cw', 'cw', 'cw', 'cw', 'cw'],
+  },
+  {
+    id: 'death', name: '살아 있는 죽음의 약', stage: 3, maple: false, note: '원작 6학년 슬러그혼 첫 수업. 교과서 메모가 정답 손질법을 알려 준다',
+    look: { 색: '물처럼 맑음', 냄새: '쌉쌀한 쑥 냄새', 효과: '마신 사람을 아주 깊은 잠에 빠뜨린다', 불: '약한 불에서 끓인다' },
+    card: ['쓴맛', '슬픔', '죽음', '어둠', '잠', '깊음', '진정'], color: '#eef0fa',
+    snape: '교과서대로 잠 콩은 썰어서 넣는다. 불은 약하게. 젓는 순서는 표시를 봐라.',
+    slots: [
+      { type: '액체', ans: 'wormwood', trap: 'ink', wrong: 'spring' },
+      { type: '식물', ans: 'asphodel', trap: 'aconite', wrong: 'knotgrass' },
+      { type: '식물', ans: 'sopophorous', trap: 'poppyseed', wrong: 'fluxweed', prep: 'juice', textbook: 'slice' },
+      { type: '마무리', ans: 'valroot', trap: 'nettle', wrong: 'holly' },
+    ],
+    stirAfter: 2, stir: ['ccw', 'ccw', 'ccw', 'ccw', 'ccw', 'ccw', 'ccw', 'cw'], fireNeed: 0,
+  },
+  {
+    id: 'poly', name: '폴리주스 마법약', stage: 3, maple: false, note: '원작 2학년 오마주. 마지막 칸 머리카락 주인 모습으로 변신 (슈의 변신마법 오마주)',
+    look: { 색: '걸쭉한 진흙색', 냄새: '고인 웅덩이 냄새', 효과: '머리카락 주인의 모습으로 한동안 변한다', 불: '중간 불에서 끓인다' },
+    card: ['날개', '풀빛', '끈적', '피', '마디', '변신', '흐름', '힘', '껍질', '모습'], color: '#8a7a3c',
+    snape: '바이콘 뿔은 가루로 빻고, 붐슬랭 껍질은 잘게 썰어라. 불은 중간이다.',
+    slots: [
+      { type: '동물', ans: 'lacewing', trap: 'batwing', wrong: 'snakefang' },
+      { type: '동물', ans: 'leech', trap: 'hornslug', wrong: 'unicorn' },
+      { type: '식물', ans: 'knotgrass', trap: 'daisy', wrong: 'valsprig' },
+      { type: '식물', ans: 'fluxweed', trap: 'waterweed', wrong: 'mistletoe' },
+      { type: '동물', ans: 'bicorn', trap: 'trollclaw', wrong: 'porcupine', prep: 'pound' },
+      { type: '동물', ans: 'boomslang', trap: 'snakeshed', wrong: 'wolftooth', prep: 'slice' },
+      { type: '마무리', ans: 'hair', trap: 'cathair', wrong: 'holly' },
+    ],
+    stirAfter: 3, stir: ['cw', 'cw', 'cw'], fireNeed: 1,
+  },
+];
+
+const SNAPE = { // 스네이프 교수 말 (가안, 원작 대사 인용 아님)
+  start: ['특징 카드를 읽어라. 끝까지.', '오늘 약은 이것이다. 시작해라.', '대충 읽는 학생은… 알아서 하겠지.'],
+  wrong: ['틀렸다.', '그게 카드 어디에 있지?', '다시 읽어라.', '가마솥이 울겠군.'],
+  zero: ['그 칸은 내가 넣지. 0점이다.', '됐다. 그 칸은 0점이다.'],
+  right: ['…흠.', '그래.', '다음.'],
+  prepBad: ['그렇게 손질하는 게 아니다.'],
+  stirBad: ['방향을 봐라.', '센 횟수가 틀렸다.'],
+  flare: ['불을 봐라.'],
+  memo: ['교과서에 낙서라… 좋다. 대신 오늘 최고는 E다.'],
+  melt: ['가마솥을 또 녹였군. 트롤이다.'],
+  off: ['그래, 불에서 내렸군.'],
+  done: ['지팡이를 휘둘러라.'],
+};
+
+if (typeof module !== 'undefined') module.exports = { CFG, GRADES, STAGES, SLOT_TYPES, INGREDIENTS, POTIONS, SNAPE };
+
+// ===== 규칙 (화면과 분리: node 시뮬레이션에서도 같은 코드가 돈다) =====
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const ING = {}; for (const i of INGREDIENTS) ING[i.id] = i;
+const potionById = id => POTIONS.find(p => p.id === id);
+const gradeInfo = g => GRADES.find(x => x.g === g);
+const gradeRank = g => GRADES.findIndex(x => x.g === g); // 0이 가장 좋음
+function gradeOf(score) { for (const x of GRADES) if (score >= x.min) return x.g; return 'T'; }
+const hasPrep = P => P.slots.some(s => s.prep);
+
+// 레시피 표의 줄: 칸, 젓기, 불에서 내리기
+function buildSteps(P) {
+  const s = [];
+  P.slots.forEach((sl, i) => {
+    if (P.offFireBefore === i) s.push({ kind: 'off' });
+    s.push({ kind: 'slot', i });
+    if (P.stirAfter === i) s.push({ kind: 'stir', seq: P.stir });
+  });
+  return s;
+}
+
+// 특징 카드 검사: 정답은 두 성질 모두 카드에, 함정은 하나만, 엉뚱한 재료는 둘 다 없음 (밸런스 기준 2번)
+function checkPotion(P) {
+  const bad = []; const on = t => P.card.includes(t);
+  P.slots.forEach((sl, i) => {
+    const n = id => ING[id] ? ING[id].traits.filter(on).length : -1;
+    if (n(sl.ans) !== 2) bad.push(`${P.name} ${i + 1}칸 정답 ${sl.ans}`);
+    if (n(sl.trap) !== 1) bad.push(`${P.name} ${i + 1}칸 함정 ${sl.trap}`);
+    if (n(sl.wrong) !== 0) bad.push(`${P.name} ${i + 1}칸 엉뚱한 재료 ${sl.wrong}`);
+    if (new Set([sl.ans, sl.trap, sl.wrong]).size !== 3) bad.push(`${P.name} ${i + 1}칸 후보 중복`);
+  });
+  const uni = new Set(P.slots.flatMap(sl => ING[sl.ans].traits));
+  for (const t of P.card) if (!uni.has(t)) bad.push(`${P.name} 카드 성질 '${t}'을 가진 정답 재료가 없음`);
+  return bad;
+}
+
+function flareGap(rand) { const [a, b] = CFG.fire.flare; return a + rand() * (b - a); }
+
+function newBrew(opts) {
+  const P = potionById(opts.potion); const rand = opts.rand || Math.random;
+  const st = {
+    P, rand, t: 0, limit: opts.noLimit ? Infinity : CFG.timeLimit, steps: buildSteps(P), si: 0,
+    slots: P.slots.map((sl, i) => ({ i, type: sl.type, prep: sl.prep || null, shelf: shuffle([sl.ans, sl.trap, sl.wrong], rand), tried: [], miss: 0, state: 'empty', ing: null, prepM: null, prepQ: 0, auto: false })),
+    stir: null, stirLog: [], onFire: true, offDone: false, offSkipped: false,
+    fire: P.fireNeed != null ? { lvl: CFG.fire.start, need: P.fireNeed, ok: 0, all: 0, next: flareGap(rand), flares: 0 } : null,
+    started: false, startT: null, murk: 0, good: 0, zeros: 0, melt: null, memo: null, done: false, endReason: null, result: null, log: [],
+  };
+  enterStep(st);
+  return st;
+}
+const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function logp(st, s) { st.log.push(`${fmtT(st.t)} ${s}`); }
+
+function enterStep(st) {
+  const step = st.steps[st.si];
+  if (step && step.kind === 'stir') st.stir = { seq: step.seq, idx: 0, wrong: 0, extra: 0, missing: 0 };
+  else st.stir = null;
+}
+function closeStir(st) {
+  const S = st.stir; if (!S) return;
+  S.missing = S.seq.length - S.idx; st.stirLog.push(S); st.stir = null;
+  if (S.missing) logp(st, `젓기 ${S.missing}번 덜 저음`);
+}
+// 칸이 아닌 줄(젓기·불에서 내리기)을 지나간다. 지나간 젓기는 모자란 만큼 틀림, 지나간 '불에서 내리기'는 불 위에 그대로
+function closePending(st) {
+  while (st.si < st.steps.length && st.steps[st.si].kind !== 'slot') {
+    const k = st.steps[st.si].kind;
+    if (k === 'stir') closeStir(st);
+    if (k === 'off' && st.onFire) st.offSkipped = true;
+    st.si++;
+  }
+  enterStep(st);
+}
+// 지금 채울 칸 번호 (선반에서 켜질 줄). 다 채웠으면 -1
+function nextSlot(st) { for (let k = st.si; k < st.steps.length; k++) if (st.steps[k].kind === 'slot') return st.steps[k].i; return -1; }
+const curStep = st => st.steps[st.si] || null;
+const allFilled = st => st.slots.every(s => s.state !== 'empty');
+const needsPrep = st => { const i = nextSlot(st); return i >= 0 && !!st.slots[i].prep; };
+
+// 재료 넣기. prep = {method, q} (손질 칸일 때 도마에서 한 결과)
+function addIngredient(st, id, prep) {
+  if (st.done) return { err: 'done' };
+  const i = nextSlot(st); if (i < 0) return { err: 'full' };
+  const s = st.slots[i], sl = st.P.slots[i];
+  if (!s.shelf.includes(id) || s.tried.includes(id)) return { err: 'bad' };
+  closePending(st);
+  if (!st.started) { st.started = true; st.startT = st.t; }
+  const name = ING[id].name;
+  if (id === sl.ans) {
+    s.state = 'done'; s.ing = id; s.prepM = prep ? prep.method : null; s.prepQ = prep ? clamp(prep.q, 0, 1) : 0; st.good++;
+    logp(st, `${i + 1}칸 ${name}${s.miss ? ' (두 번째에)' : ''}${s.prep ? ` · 손질 ${CFG.prep[s.prepM] ? CFG.prep[s.prepM].name : '없음'}${s.prepM === s.prep ? ' ' + Math.round(s.prepQ * 100) + '%' : ' (틀림)'}` : ''}`);
+    if (sl.hot && st.onFire) { meltDown(st, 'hot'); return { ok: true, slot: i, melt: 'hot' }; }
+    st.si++; enterStep(st);
+    return { ok: true, slot: i, prepOk: s.prep ? s.prepM === s.prep : null };
+  }
+  s.tried.push(id); s.miss++; st.murk++;
+  logp(st, `${i + 1}칸 ${name} 틀림`);
+  if (s.miss >= CFG.maxWrong) {
+    s.state = 'zero'; s.ing = sl.ans; s.auto = true; st.zeros++;
+    logp(st, `${i + 1}칸 0점, 정답 ${ING[sl.ans].name}이(가) 저절로 들어감`);
+    if (sl.hot && st.onFire) { st.onFire = false; st.offAuto = true; } // 가안: 교수가 불에서 내린 뒤 넣어 준다
+    if (st.zeros >= CFG.meltZeros) { meltDown(st, 'zeros'); return { ok: false, zero: true, slot: i, melt: 'zeros' }; }
+    st.si++; enterStep(st);
+    return { ok: false, zero: true, slot: i };
+  }
+  return { ok: false, slot: i };
+}
+
+// 젓기 한 바퀴. dir 'cw'(시계) | 'ccw'(반시계)
+function stirTurn(st, dir) {
+  if (st.done || !st.stir) return { err: 'nostir' };
+  const S = st.stir;
+  if (S.idx < S.seq.length && dir === S.seq[S.idx]) { S.idx++; return { ok: true, left: S.seq.length - S.idx }; }
+  if (S.idx >= S.seq.length) S.extra++; else S.wrong++;
+  logp(st, S.idx >= S.seq.length ? '젓기 한 번 더 저음' : '젓기 방향 틀림');
+  return { ok: false, left: S.seq.length - S.idx };
+}
+const canOff = st => !st.done && st.P.offFireBefore != null && st.onFire && nextSlot(st) === st.P.offFireBefore;
+function takeOffFire(st) {
+  if (!canOff(st)) return { err: 'no' };
+  if (st.stir) { closeStir(st); st.si++; }
+  if (curStep(st) && curStep(st).kind === 'off') st.si++;
+  st.onFire = false; st.offDone = true; enterStep(st); logp(st, '불에서 내림');
+  return { ok: true };
+}
+function setFire(st, lvl) { if (st.fire && !st.done) { st.fire.lvl = clamp(lvl, 0, 2); } }
+function useMemo(st, i) {
+  if (st.memo || st.done || i < 0 || i >= st.slots.length) return null;
+  const sl = st.P.slots[i];
+  st.memo = { slot: i, ans: sl.ans, prep: sl.prep || null };
+  logp(st, `교과서 메모: ${i + 1}칸`);
+  return st.memo;
+}
+function meltDown(st, why) { st.melt = why; logp(st, why === 'hot' ? '불 위에 고슴도치 가시! 가마솥이 녹아내림' : '0점 칸 3개, 가마솥이 녹아내림'); finishBrew(st, 'melt'); }
+
+// 시간 흐름. 불(3단계)은 첫 재료를 넣은 뒤부터 맞는 세기로 끓인 시간을 잰다
+function tick(st, dt) {
+  if (st.done) return null;
+  st.t += dt; let ev = null;
+  const F = st.fire;
+  if (F && st.started) {
+    F.all += dt; if (F.lvl === F.need) F.ok += dt;
+    F.next -= dt;
+    if (F.next <= 0) { F.lvl = F.lvl < 2 ? F.lvl + 1 : 1; F.flares++; F.next = flareGap(st.rand); ev = 'flare'; }
+  }
+  if (st.t >= st.limit) { logp(st, '시간 끝'); finishBrew(st, 'time'); ev = 'time'; }
+  return ev;
+}
+
+function finishBrew(st, reason) {
+  if (st.done) return st.result;
+  if (reason !== 'melt') { closePending(st); st.si = st.steps.length; }
+  st.done = true; st.endReason = reason || 'wand';
+  st.result = scoreBrew(st);
+  return st.result;
+}
+
+function scoreBrew(st) {
+  const P = st.P, n = P.slots.length, prep = hasPrep(P);
+  const ingTot = CFG.pts.ing + (prep ? 0 : CFG.pts.prep), prepTot = prep ? CFG.pts.prep : 0;
+  const fireOn = P.fireNeed != null;
+  const stirTot = fireOn ? CFG.stirShareWithFire : CFG.pts.stirFire, fireTot = fireOn ? CFG.pts.stirFire - CFG.stirShareWithFire : 0;
+  const per = ingTot / n, nPrep = P.slots.filter(s => s.prep).length;
+  let ing = 0, pr = 0; const rows = [];
+  st.slots.forEach((s, i) => {
+    const v = s.state === 'done' ? (s.miss === 0 ? 1 : CFG.secondTry) : 0; ing += per * v;
+    let pv = null;
+    if (s.prep) { pv = s.state === 'done' && s.prepM === s.prep ? s.prepQ : 0; pr += prepTot / nPrep * pv; }
+    rows.push({ i, ing: per * v, ingMax: per, state: s.state, miss: s.miss, prep: pv == null ? null : prepTot / nPrep * pv, prepMax: pv == null ? null : prepTot / nPrep, prepOk: s.prep ? s.prepM === s.prep : null });
+  });
+  const S = st.stirLog[0];
+  const stirErr = S ? S.wrong + S.extra + S.missing : null;
+  const stir = S ? stirTot * Math.max(0, 1 - CFG.stirPenalty * stirErr) : 0;
+  const fire = fireOn ? (st.fire.all > 0 ? fireTot * st.fire.ok / st.fire.all : 0) : 0;
+  const raw0 = Math.round(ing + pr + stir + fire);
+  const total = st.melt ? Math.min(raw0, GRADES[GRADES.length - 2].min - 1) : raw0; // 가안: 녹으면 T 칸(0~19) 안으로
+  const handTot = prepTot + stirTot + fireTot, hand = pr + stir + fire;
+  let raw = st.melt ? 'T' : gradeOf(total), handCapped = false;
+  if (raw === 'O' && CFG.oHand && P.stage >= CFG.oHand.stage && hand < handTot * CFG.oHand.min - 1e-9) { raw = 'E'; handCapped = true; } // 가안(12/18): 3단계 O는 손이 거의 완벽해야
+  let grade = raw, capped = false;
+  if (st.memo && gradeRank(raw) < gradeRank(CFG.memoCap)) { grade = CFG.memoCap; capped = true; }
+  return {
+    total, rawTotal: raw0, grade, rawGrade: raw, capped, hand, handTot, handCapped, melt: st.melt, reason: st.endReason, time: st.t, brewTime: st.startT == null ? 0 : st.t - st.startT,
+    ing, ingTot, prep: pr, prepTot, stir, stirTot, stirErr, stirParts: S ? { wrong: S.wrong, extra: S.extra, missing: S.missing, need: S.seq.length } : null,
+    fire, fireTot, fireShare: fireOn && st.fire.all > 0 ? st.fire.ok / st.fire.all : null,
+    rows, zeros: st.zeros, mistakes: st.slots.reduce((a, s) => a + s.miss, 0), memo: !!st.memo, offSkipped: st.offSkipped,
+  };
+}
+
+// 손질 손맛 계산 (화면과 시뮬레이션이 같이 씀)
+// 바늘: 0~1을 오르내림. 목표 0.5. 누를 때 바늘 위치로 정확도
+function needleAt(t, period) { const ph = (t / period) % 1; return ph < 0.5 ? ph * 2 : 2 - ph * 2; }
+function pressAcc(pos, tol) { const d = Math.abs(pos - 0.5); return d <= tol / 2 ? 1 : clamp(1 - (d - tol / 2) / tol, 0, 1); } // 초록 칸(폭 tol) 안이면 1, 바깥으로 tol만큼 가면 0
+function juiceAcc(fill) { const { band: [a, b], soft = 0.25 } = CFG.prep.juice; if (fill >= 1) return 0; if (fill >= a && fill <= b) return 1; const d = fill < a ? a - fill : fill - b; return clamp(1 - d / soft, 0, 1); } // soft: 초록 칸 밖으로 이만큼 벗어나면 0
+
+if (typeof module !== 'undefined') module.exports = { ING, potionById, gradeInfo, gradeOf, gradeRank, buildSteps, checkPotion, newBrew, nextSlot, curStep, allFilled, needsPrep, addIngredient, stirTurn, canOff, takeOffFire, setFire, useMemo, tick, finishBrew, scoreBrew, mulberry32, needleAt, pressAcc, juiceAcc, hasPrep, fmtT };
+
+// ===== 그림 (캔버스). 재료 아이콘은 모두 단순한 일반 도형 =====
+const CAUL = { x: 560, y: 290, rimY: 214, rx: 122, ry: 30 }; // 가마솥 자리 (무대 좌표)
+function hashf(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgbHex(r, g, b) { return '#' + [r, g, b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join(''); }
+function mix(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return rgbHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
+const shade = (h, t) => t < 0 ? mix(h, '#000000', -t) : mix(h, '#ffffff', t);
+
+// 지하 마법약 교실 벽: 한 번만 그려 둔다
+function makeDungeon(w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  if (!g) return c;
+  g.fillStyle = '#1b2421'; g.fillRect(0, 0, w, h);
+  const bw = 92, bh = 46; let k = 0;
+  for (let y = 0; y < h; y += bh) {
+    const off = (Math.round(y / bh) % 2) * bw / 2;
+    for (let x = -bw; x < w + bw; x += bw) {
+      k++; const l = 38 + hashf(k) * 16;
+      g.fillStyle = `rgb(${l - 6},${l + 4},${l})`;
+      g.beginPath(); g.roundRect(x + off + 2, y + 2, bw - 4, bh - 4, 5); g.fill();
+      if (hashf(k * 3) > 0.8) { g.fillStyle = 'rgba(90,130,80,.18)'; g.beginPath(); g.ellipse(x + off + bw * hashf(k * 5), y + bh - 6, 20, 5, 0, 0, 7); g.fill(); }
+    }
+  }
+  // 촛불 빛
+  for (const [x, y, r] of [[150, 40, 380], [1130, 40, 380], [560, 260, 330]]) {
+    const v = g.createRadialGradient(x, y, 10, x, y, r); v.addColorStop(0, 'rgba(255,200,120,.16)'); v.addColorStop(1, 'rgba(255,200,120,0)');
+    g.fillStyle = v; g.fillRect(0, 0, w, h);
+  }
+  const v = g.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)');
+  g.fillStyle = v; g.fillRect(0, 0, w, h);
+  // 바닥 돌판
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 470, w, h - 470);
+  return c;
+}
+
+// 재료 아이콘. (x,y) 가운데, s 반지름 비슷한 크기
+function drawIcon(g, shape, color, x, y, s, seed = 1) {
+  g.save(); g.translate(x, y); g.lineJoin = 'round'; g.lineCap = 'round';
+  const dk = shade(color, -0.45), lt = shade(color, 0.45), ink = 'rgba(20,16,12,.75)';
+  const glass = 'rgba(220,240,255,.55)';
+  const P = (fn) => { g.beginPath(); fn(); };
+  g.lineWidth = Math.max(1.2, s * 0.07);
+  switch (shape) {
+    case 'flask': {
+      P(() => g.arc(0, s * 0.22, s * 0.58, 0, 7)); g.fillStyle = 'rgba(200,225,240,.25)'; g.fill();
+      g.save(); g.clip(); g.fillStyle = color; g.fillRect(-s, s * 0.02, s * 2, s); g.restore();
+      P(() => g.arc(0, s * 0.22, s * 0.58, 0, 7)); g.strokeStyle = glass; g.stroke();
+      g.fillStyle = 'rgba(200,225,240,.3)'; g.fillRect(-s * 0.16, -s * 0.72, s * 0.32, s * 0.42); g.strokeRect(-s * 0.16, -s * 0.72, s * 0.32, s * 0.42);
+      g.fillStyle = '#9a6a3a'; g.fillRect(-s * 0.2, -s * 0.9, s * 0.4, s * 0.2);
+      g.fillStyle = 'rgba(255,255,255,.6)'; P(() => g.ellipse(-s * 0.25, s * 0.05, s * 0.08, s * 0.18, 0.5, 0, 7)); g.fill();
+      break;
+    }
+    case 'potion': {
+      P(() => g.roundRect(-s * 0.5, -s * 0.25, s, s * 0.95, s * 0.3)); g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+      g.fillStyle = lt; g.fillRect(-s * 0.18, -s * 0.5, s * 0.36, s * 0.28); g.strokeRect(-s * 0.18, -s * 0.5, s * 0.36, s * 0.28);
+      g.fillStyle = '#b98a4a'; g.fillRect(-s * 0.22, -s * 0.72, s * 0.44, s * 0.24);
+      g.fillStyle = 'rgba(255,255,255,.55)'; P(() => g.roundRect(-s * 0.36, -s * 0.12, s * 0.14, s * 0.5, s * 0.07)); g.fill();
+      break;
+    }
+    case 'drop': {
+      P(() => { g.moveTo(0, -s * 0.8); g.bezierCurveTo(s * 0.7, -s * 0.05, s * 0.6, s * 0.75, 0, s * 0.75); g.bezierCurveTo(-s * 0.6, s * 0.75, -s * 0.7, -s * 0.05, 0, -s * 0.8); });
+      g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.5)'; P(() => g.ellipse(-s * 0.2, s * 0.15, s * 0.1, s * 0.22, 0.3, 0, 7)); g.fill();
+      break;
+    }
+    case 'sprig': case 'leaf': case 'curl': {
+      if (shape === 'leaf') {
+        g.rotate(-0.6);
+        P(() => { g.moveTo(0, -s * 0.85); g.quadraticCurveTo(s * 0.62, 0, 0, s * 0.85); g.quadraticCurveTo(-s * 0.62, 0, 0, -s * 0.85); });
+        g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+        P(() => { g.moveTo(0, -s * 0.7); g.lineTo(0, s * 0.95); }); g.stroke();
+        for (let i = -2; i <= 2; i++) { P(() => { g.moveTo(0, i * s * 0.22); g.lineTo(s * 0.28, i * s * 0.22 - s * 0.16); g.moveTo(0, i * s * 0.22); g.lineTo(-s * 0.28, i * s * 0.22 - s * 0.16); }); g.stroke(); }
+      } else if (shape === 'sprig') {
+        g.strokeStyle = dk; P(() => { g.moveTo(-s * 0.1, s * 0.85); g.quadraticCurveTo(s * 0.1, 0, 0, -s * 0.8); }); g.stroke();
+        for (let i = 0; i < 5; i++) {
+          const yy = s * 0.55 - i * s * 0.3, sd = i % 2 ? 1 : -1;
+          g.save(); g.translate(0, yy); g.rotate(sd * 0.9); P(() => g.ellipse(sd * s * 0.2, 0, s * 0.24, s * 0.1, 0, 0, 7)); g.fillStyle = color; g.fill(); g.restore();
+        }
+        g.fillStyle = '#f4f0e8'; for (let i = 0; i < 4; i++) { P(() => g.arc((hashf(seed + i) - 0.5) * s * 0.5, -s * 0.75 + hashf(seed * 3 + i) * s * 0.2, s * 0.07, 0, 7)); g.fill(); }
+      } else {
+        g.strokeStyle = color; g.lineWidth = s * 0.16;
+        for (let k = -1; k <= 1; k++) { P(() => { g.moveTo(k * s * 0.35, s * 0.85); g.bezierCurveTo(k * s * 0.35 + s * 0.4, s * 0.3, k * s * 0.35 - s * 0.4, -s * 0.2, k * s * 0.3 + s * 0.15, -s * 0.8); }); g.stroke(); }
+        g.strokeStyle = dk; g.lineWidth = s * 0.05;
+        for (let k = -1; k <= 1; k++) { P(() => { g.moveTo(k * s * 0.35, s * 0.85); g.bezierCurveTo(k * s * 0.35 + s * 0.4, s * 0.3, k * s * 0.35 - s * 0.4, -s * 0.2, k * s * 0.3 + s * 0.15, -s * 0.8); }); g.stroke(); }
+      }
+      break;
+    }
+    case 'berry': {
+      g.fillStyle = '#4f7a3c'; P(() => g.ellipse(s * 0.25, -s * 0.55, s * 0.35, s * 0.14, -0.5, 0, 7)); g.fill();
+      for (const [bx, by] of [[-s * 0.28, s * 0.1], [s * 0.3, s * 0.15], [0, s * 0.5], [0, -s * 0.2]]) {
+        P(() => g.arc(bx, by, s * 0.3, 0, 7)); g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.6)'; P(() => g.arc(bx - s * 0.09, by - s * 0.09, s * 0.07, 0, 7)); g.fill();
+      }
+      break;
+    }
+    case 'root': {
+      P(() => { g.moveTo(-s * 0.3, -s * 0.6); g.quadraticCurveTo(s * 0.45, -s * 0.5, s * 0.08, s * 0.9); g.quadraticCurveTo(-s * 0.5, -s * 0.1, -s * 0.3, -s * 0.6); });
+      g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+      g.strokeStyle = dk; for (let i = 0; i < 4; i++) { const yy = -s * 0.2 + i * s * 0.25; P(() => { g.moveTo(0, yy); g.lineTo(s * (0.35 + 0.1 * i % 2), yy + s * 0.1); }); g.stroke(); }
+      g.strokeStyle = '#5e7a3a'; g.lineWidth = s * 0.08; for (let i = -1; i <= 1; i++) { P(() => { g.moveTo(-s * 0.1, -s * 0.58); g.lineTo(-s * 0.1 + i * s * 0.25, -s * 0.95); }); g.stroke(); }
+      break;
+    }
+    case 'powder': {
+      g.fillStyle = '#6a5040'; P(() => g.ellipse(0, s * 0.45, s * 0.8, s * 0.3, 0, 0, 7)); g.fill();
+      g.fillStyle = '#4a3830'; P(() => g.ellipse(0, s * 0.38, s * 0.72, s * 0.22, 0, 0, 7)); g.fill();
+      P(() => { g.moveTo(-s * 0.62, s * 0.38); g.quadraticCurveTo(0, -s * 0.75, s * 0.62, s * 0.38); }); g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.lineWidth = s * 0.04; g.stroke();
+      g.fillStyle = lt; for (let i = 0; i < 9; i++) { P(() => g.arc((hashf(seed + i) - 0.5) * s * 0.9, s * 0.25 - hashf(seed * 7 + i) * s * 0.5, s * 0.04, 0, 7)); g.fill(); }
+      break;
+    }
+    case 'bean': case 'seed': {
+      const n = shape === 'bean' ? 2 : 9;
+      for (let i = 0; i < n; i++) {
+        const bx = shape === 'bean' ? (i ? s * 0.3 : -s * 0.25) : (hashf(seed + i) - 0.5) * s * 1.1;
+        const by = shape === 'bean' ? (i ? s * 0.25 : -s * 0.2) : (hashf(seed * 5 + i) - 0.5) * s * 1.1;
+        const r = shape === 'bean' ? s * 0.42 : s * 0.14;
+        g.save(); g.translate(bx, by); g.rotate(i * 1.3 + 0.4);
+        P(() => g.ellipse(0, 0, r, r * 0.68, 0, 0, 7)); g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+        if (shape === 'bean') { P(() => { g.moveTo(-r * 0.6, 0); g.quadraticCurveTo(0, r * 0.25, r * 0.6, 0); }); g.strokeStyle = lt; g.stroke(); }
+        g.restore();
+      }
+      break;
+    }
+    case 'flower': {
+      g.strokeStyle = '#4f7a3c'; P(() => { g.moveTo(0, 0); g.lineTo(0, s * 0.95); }); g.stroke();
+      for (let i = 0; i < 5; i++) { g.save(); g.rotate(i * 1.2566); P(() => g.ellipse(0, -s * 0.38, s * 0.2, s * 0.36, 0, 0, 7)); g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke(); g.restore(); }
+      P(() => g.arc(0, 0, s * 0.16, 0, 7)); g.fillStyle = '#f0d060'; g.fill();
+      break;
+    }
+    case 'fang': {
+      P(() => { g.moveTo(-s * 0.35, -s * 0.75); g.quadraticCurveTo(s * 0.45, -s * 0.65, s * 0.25, -s * 0.2); g.quadraticCurveTo(s * 0.05, s * 0.5, -s * 0.05, s * 0.9); g.quadraticCurveTo(-s * 0.25, s * 0.2, -s * 0.35, -s * 0.75); });
+      g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+      g.fillStyle = '#c99a8a'; P(() => g.ellipse(-s * 0.02, -s * 0.66, s * 0.36, s * 0.12, 0.08, 0, 7)); g.fill();
+      break;
+    }
+    case 'shell': {
+      g.fillStyle = shade(color, -0.2); P(() => g.ellipse(0, s * 0.45, s * 0.85, s * 0.25, 0, 0, 7)); g.fill();
+      P(() => g.arc(s * 0.05, -s * 0.05, s * 0.55, 0, 7)); g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+      P(() => { for (let a = 0; a < 12; a += 0.2) { const r = s * 0.5 * (1 - a / 13); const px = s * 0.05 + Math.cos(a) * r, py = -s * 0.05 + Math.sin(a) * r; a ? g.lineTo(px, py) : g.moveTo(px, py); } }); g.stroke();
+      g.strokeStyle = shade(color, -0.2); g.lineWidth = s * 0.07; P(() => { g.moveTo(-s * 0.7, s * 0.3); g.lineTo(-s * 0.85, -s * 0.15); g.moveTo(-s * 0.62, s * 0.28); g.lineTo(-s * 0.6, -s * 0.2); }); g.stroke();
+      break;
+    }
+    case 'spike': {
+      for (let i = 0; i < 6; i++) {
+        const a = -0.5 + i * 0.2, x0 = (i - 2.5) * s * 0.12;
+        g.save(); g.translate(x0, s * 0.7); g.rotate(a);
+        g.strokeStyle = color; g.lineWidth = s * 0.1; P(() => { g.moveTo(0, 0); g.lineTo(0, -s * 1.15); }); g.stroke();
+        g.strokeStyle = '#f2ead8'; g.lineWidth = s * 0.06; P(() => { g.moveTo(0, -s * 0.85); g.lineTo(0, -s * 1.2); }); g.stroke();
+        g.restore();
+      }
+      break;
+    }
+    case 'wing': {
+      for (const sd of [-1, 1]) { g.save(); g.scale(sd, 1); g.rotate(-0.4); P(() => g.ellipse(s * 0.45, -s * 0.05, s * 0.5, s * 0.25, 0, 0, 7)); g.fillStyle = color + 'cc'; g.fill(); g.strokeStyle = dk; g.stroke();
+        P(() => { g.moveTo(0, 0); g.lineTo(s * 0.85, -s * 0.1); g.moveTo(s * 0.3, 0); g.lineTo(s * 0.55, -s * 0.2); g.moveTo(s * 0.45, -s * 0.02); g.lineTo(s * 0.7, s * 0.14); }); g.stroke(); g.restore(); }
+      P(() => g.ellipse(0, s * 0.15, s * 0.1, s * 0.45, 0, 0, 7)); g.fillStyle = dk; g.fill();
+      break;
+    }
+    case 'worm': {
+      g.strokeStyle = color; g.lineWidth = s * 0.36;
+      P(() => { g.moveTo(-s * 0.7, s * 0.35); g.bezierCurveTo(-s * 0.3, -s * 0.5, s * 0.2, s * 0.7, s * 0.7, -s * 0.3); }); g.stroke();
+      g.strokeStyle = shade(color, 0.25); g.lineWidth = s * 0.06;
+      for (let i = 1; i < 7; i++) { const t = i / 7; const px = -s * 0.7 + t * s * 1.4; const py = s * 0.35 * (1 - t) - s * 0.3 * t + Math.sin(t * 6) * s * 0.25; P(() => { g.moveTo(px - s * 0.08, py - s * 0.12); g.lineTo(px + s * 0.08, py + s * 0.12); }); g.stroke(); }
+      break;
+    }
+    case 'horn': {
+      P(() => { g.moveTo(-s * 0.45, s * 0.8); g.quadraticCurveTo(-s * 0.35, -s * 0.3, s * 0.5, -s * 0.85); g.quadraticCurveTo(s * 0.05, -s * 0.1, s * 0.25, s * 0.8); g.closePath(); });
+      g.fillStyle = color; g.fill(); g.strokeStyle = shade(color, 0.35); g.stroke();
+      g.strokeStyle = shade(color, 0.2); for (let i = 1; i < 5; i++) { const yy = s * 0.8 - i * s * 0.32; P(() => { g.moveTo(-s * 0.4 + i * s * 0.1, yy); g.lineTo(s * 0.2 + i * s * 0.02, yy - s * 0.05); }); g.stroke(); }
+      break;
+    }
+    case 'claw': {
+      for (let i = -1; i <= 1; i++) { g.save(); g.translate(i * s * 0.38, 0); P(() => { g.moveTo(-s * 0.12, s * 0.7); g.quadraticCurveTo(-s * 0.15, -s * 0.4, s * 0.18, -s * 0.75); g.quadraticCurveTo(s * 0.05, -s * 0.2, s * 0.15, s * 0.7); g.closePath(); }); g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke(); g.restore(); }
+      break;
+    }
+    case 'skin': {
+      g.rotate(-0.3);
+      P(() => { g.moveTo(-s * 0.85, -s * 0.15); for (let i = 0; i <= 8; i++) g.lineTo(-s * 0.85 + i * s * 0.21, -s * 0.3 + Math.sin(i) * s * 0.12); for (let i = 8; i >= 0; i--) g.lineTo(-s * 0.85 + i * s * 0.21, s * 0.3 + Math.sin(i) * s * 0.12); g.closePath(); });
+      g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+      g.strokeStyle = shade(color, -0.25); g.lineWidth = s * 0.04;
+      for (let i = 0; i < 7; i++) for (let j = -1; j <= 1; j++) { P(() => g.arc(-s * 0.7 + i * s * 0.22, j * s * 0.15 + Math.sin(i + 0.5) * s * 0.1, s * 0.07, 0, 3.14)); g.stroke(); }
+      break;
+    }
+    case 'hair': {
+      g.strokeStyle = color; g.lineWidth = s * 0.06;
+      for (let i = 0; i < 9; i++) { const o = (i - 4) * s * 0.06; P(() => { g.moveTo(o, -s * 0.85); g.bezierCurveTo(o + s * 0.6, -s * 0.3, o - s * 0.6, s * 0.3, o + s * 0.2, s * 0.85); }); g.stroke(); }
+      g.fillStyle = '#c94848'; g.fillRect(-s * 0.32, -s * 0.12, s * 0.64, s * 0.16);
+      break;
+    }
+    case 'feather': {
+      g.rotate(0.5);
+      P(() => { g.moveTo(0, -s * 0.95); g.quadraticCurveTo(s * 0.45, -s * 0.2, s * 0.05, s * 0.6); g.lineTo(-s * 0.05, s * 0.6); g.quadraticCurveTo(-s * 0.45, -s * 0.2, 0, -s * 0.95); });
+      g.fillStyle = color; g.fill(); g.strokeStyle = '#9aa3b0'; g.stroke();
+      P(() => { g.moveTo(0, -s * 0.9); g.lineTo(0, s * 0.95); }); g.strokeStyle = '#7a828e'; g.stroke();
+      break;
+    }
+    case 'crystal': {
+      const pts = [[0, -s * 0.9], [s * 0.55, -s * 0.35], [s * 0.45, s * 0.6], [0, s * 0.85], [-s * 0.45, s * 0.6], [-s * 0.55, -s * 0.35]];
+      P(() => { pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); }); g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+      g.strokeStyle = lt; P(() => { g.moveTo(0, -s * 0.9); g.lineTo(-s * 0.15, s * 0.1); g.lineTo(0, s * 0.85); g.moveTo(-s * 0.15, s * 0.1); g.lineTo(-s * 0.55, -s * 0.35); g.moveTo(-s * 0.15, s * 0.1); g.lineTo(s * 0.45, s * 0.6); }); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.55)'; P(() => { g.moveTo(-s * 0.1, -s * 0.7); g.lineTo(-s * 0.35, -s * 0.3); g.lineTo(-s * 0.2, -s * 0.2); g.closePath(); }); g.fill();
+      break;
+    }
+    case 'stone': {
+      const gl = g.createRadialGradient(0, 0, s * 0.2, 0, 0, s); gl.addColorStop(0, color + '88'); gl.addColorStop(1, color + '00'); g.fillStyle = gl; P(() => g.arc(0, 0, s, 0, 7)); g.fill();
+      P(() => { g.moveTo(-s * 0.5, -s * 0.3); g.lineTo(-s * 0.1, -s * 0.62); g.lineTo(s * 0.5, -s * 0.4); g.lineTo(s * 0.6, s * 0.25); g.lineTo(s * 0.1, s * 0.6); g.lineTo(-s * 0.55, s * 0.35); g.closePath(); });
+      g.fillStyle = color; g.fill(); g.strokeStyle = dk; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.5)'; P(() => g.ellipse(-s * 0.15, -s * 0.3, s * 0.16, s * 0.08, -0.4, 0, 7)); g.fill();
+      break;
+    }
+    default: { P(() => g.arc(0, 0, s * 0.6, 0, 7)); g.fillStyle = color; g.fill(); }
+  }
+  g.restore();
+}
+
+// 불: lvl 0~2, off면 숯만
+function drawFire(g, x, y, lvl, t, off) {
+  g.save();
+  g.fillStyle = '#3a2618'; for (const [dx, a] of [[-40, 0.25], [40, -0.25], [0, 0]]) { g.save(); g.translate(x + dx * 0.6, y + 22); g.rotate(a); g.fillRect(-46, -7, 92, 14); g.restore(); }
+  if (off) { for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(255,${90 + 60 * hashf(i)},30,${0.35 + 0.3 * Math.sin(t * 3 + i)})`; g.beginPath(); g.arc(x - 40 + i * 11, y + 18, 3, 0, 7); g.fill(); } g.restore(); return; }
+  const H = [26, 44, 66][lvl], W = [50, 70, 92][lvl];
+  for (let i = 0; i < 7; i++) {
+    const f = i / 6 - 0.5; const h = H * (0.6 + 0.4 * Math.sin(t * 9 + i * 1.7) * 0.5 + 0.4 * (1 - Math.abs(f) * 1.4));
+    const cx = x + f * W * 1.3;
+    const grd = g.createLinearGradient(cx, y + 18, cx, y + 18 - h); grd.addColorStop(0, '#ffef9a'); grd.addColorStop(0.5, '#ff9a2a'); grd.addColorStop(1, 'rgba(220,60,20,0)');
+    g.fillStyle = grd; g.beginPath(); g.moveTo(cx - W * 0.16, y + 18); g.quadraticCurveTo(cx - W * 0.1, y + 18 - h * 0.6, cx + Math.sin(t * 6 + i) * 4, y + 18 - h); g.quadraticCurveTo(cx + W * 0.1, y + 18 - h * 0.6, cx + W * 0.16, y + 18); g.fill();
+  }
+  g.restore();
+}
+
+// 가마솥. V = {liquid, murk(0~1), t, spoonA|null, sag(0~1 녹음), fireLvl, off, glow}
+function drawCauldron(g, V) {
+  const { x, y, rimY, rx, ry } = CAUL; const t = V.t;
+  g.save();
+  if (V.sag > 0) { // 녹아내림: 몸통이 내려앉고 바닥에 웅덩이
+    g.fillStyle = `rgba(120,160,60,${0.75 * V.sag})`; g.beginPath(); g.ellipse(x, 440, 140 + 170 * V.sag, 18 + 16 * V.sag, 0, 0, 7); g.fill();
+    g.translate(x, 430); g.scale(1 + 0.25 * V.sag, 1 - 0.55 * V.sag); g.translate(-x, -430);
+  }
+  // 다리
+  g.fillStyle = '#15171a'; for (const dx of [-80, 0, 80]) { g.beginPath(); g.roundRect(x + dx - 9, 370, 18, 40, 5); g.fill(); }
+  // 몸통
+  const body = g.createRadialGradient(x - 50, y - 10, 20, x, y + 20, 160); body.addColorStop(0, '#4a5058'); body.addColorStop(0.55, '#24272c'); body.addColorStop(1, '#0d0e10');
+  g.fillStyle = body; g.beginPath(); g.ellipse(x, y + 6, 138, 106, 0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y + 6, 128, 96, 0, 3.6, 5.6); g.stroke();
+  g.restore(); g.save(); if (V.sag > 0) { g.translate(x, 430); g.scale(1 + 0.25 * V.sag, 1 - 0.55 * V.sag); g.translate(-x, -430); }
+  if (V.sag < 0.5) { g.globalAlpha = 0.92; drawFire(g, x, 404, V.fireLvl, t, V.off); g.globalAlpha = 1; }
+  // 가장자리
+  g.fillStyle = '#2e3238'; g.beginPath(); g.ellipse(x, rimY, rx + 10, ry + 9, 0, 0, 7); g.fill();
+  g.fillStyle = '#0c0d0f'; g.beginPath(); g.ellipse(x, rimY, rx, ry, 0, 0, 7); g.fill();
+  // 물약
+  let col = V.liquid; if (V.murk > 0) col = mix(col, '#5d5a3c', clamp(V.murk, 0, 0.85));
+  const lg = g.createRadialGradient(x - 30, rimY - 6, 6, x, rimY + 4, rx); lg.addColorStop(0, shade(col, 0.35)); lg.addColorStop(1, shade(col, -0.25));
+  g.fillStyle = lg; g.beginPath(); g.ellipse(x, rimY + 3, rx - 8, ry - 6, 0, 0, 7); g.fill();
+  // 거품
+  g.save(); g.beginPath(); g.ellipse(x, rimY + 3, rx - 8, ry - 6, 0, 0, 7); g.clip();
+  for (let i = 0; i < 14; i++) {
+    const ph = (t * (0.5 + hashf(i) * 0.6) + hashf(i * 7)) % 1;
+    const bx = x + (hashf(i * 3) - 0.5) * (rx * 1.6), by = rimY + (hashf(i * 5) - 0.5) * ry * 1.2;
+    g.strokeStyle = `rgba(255,255,255,${0.35 * (1 - ph)})`; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, by, 2 + ph * 7, 0, 7); g.stroke();
+  }
+  g.restore();
+  if (V.glow > 0) { const gg = g.createRadialGradient(x, rimY, 10, x, rimY, 220); gg.addColorStop(0, `rgba(255,255,230,${0.55 * V.glow})`); gg.addColorStop(1, 'rgba(255,255,230,0)'); g.fillStyle = gg; g.beginPath(); g.arc(x, rimY, 220, 0, 7); g.fill(); }
+  // 국자
+  if (V.spoonA != null) {
+    const a = V.spoonA, px = x + Math.cos(a) * (rx - 40), py = rimY + 3 + Math.sin(a) * (ry - 12);
+    g.strokeStyle = '#8a5a30'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py); g.lineTo(px + 26, py - 120); g.stroke();
+    g.strokeStyle = '#b07a44'; g.lineWidth = 3; g.beginPath(); g.moveTo(px + 2, py - 4); g.lineTo(px + 25, py - 112); g.stroke();
+    g.fillStyle = '#7a4a26'; g.beginPath(); g.ellipse(px, py, 14, 7, 0, 0, 7); g.fill();
+  }
+  g.restore();
+}
+
+// 연기·튀김 입자
+function drawParts(g, parts) {
+  for (const p of parts) {
+    const a = clamp(p.life / p.max, 0, 1);
+    if (p.kind === 'smoke') { g.fillStyle = `rgba(${p.c},${0.35 * a})`; g.beginPath(); g.arc(p.x, p.y, p.r * (1.8 - a), 0, 7); g.fill(); }
+    else if (p.kind === 'spark') { g.fillStyle = `rgba(255,240,170,${a})`; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); }
+    else { g.fillStyle = p.col; g.globalAlpha = a; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); g.globalAlpha = 1; }
+  }
+}
+
+// 로비 그림
+function drawHero(c) {
+  const g = c.getContext('2d'); if (!g) return;
+  const w = c.width, h = c.height;
+  const bg = makeDungeon(w, h); g.drawImage(bg, 0, 0);
+  g.save(); g.translate(w - 470, -50); g.scale(0.58, 0.58);
+  drawCauldron(g, { liquid: '#7fd38a', murk: 0, t: 1.3, spoonA: 0.6, sag: 0, fireLvl: 1, off: false, glow: 0.2 });
+  g.restore();
+  // 선반
+  g.fillStyle = '#5a3d26'; g.fillRect(24, 128, 330, 10); g.fillRect(24, 196, 330, 10);
+  const shelf = [['flask', '#8fd0ff'], ['sprig', '#6fa86a'], ['berry', '#f1f0dc'], ['fang', '#f2efe2'], ['crystal', '#cfd8ff'], ['potion', '#e23b3b'], ['shell', '#b07a3a'], ['horn', '#3a3a4a']];
+  shelf.forEach(([s, col], i) => drawIcon(g, s, col, 50 + (i % 4) * 82, i < 4 ? 104 : 172, 21, i + 3));
+  g.font = '700 30px Gaegu, cursive'; g.fillStyle = 'rgba(245,238,220,.95)'; g.fillText('특징 카드를 읽고, 맞는 재료를 가마솥에', 26, 44);
+}
+
+// ===== 화면과 조작 =====
+const $ = id => document.getElementById(id);
+let SCALE = 1;
+function fit() { const k = Math.min(innerWidth / 1280, innerHeight / 720) || 1; SCALE = k; $('stage').style.transform = `scale(${k})`; }
+addEventListener('resize', fit); fit();
+const showScreen = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const nf = v => Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1);
+const DIR = { cw: '↻', ccw: '↺' }, DIRNAME = { cw: '시계 방향', ccw: '반시계 방향' };
+const PREP_KEYS = ['pound', 'slice', 'juice'];
+const PREP_MEMO = { pound: '가루가 될 때까지 빻을 것', slice: '잘게 썰 것', juice: '썰지 말고 칼 옆면으로 눌러 즙을 낼 것' };
+
+// ---- 설정과 오늘 기록 (로비) ----
+const S = { day: 'attend', stage: 1, potion: 'forget', speed: 1, timer: true, answer: false };
+const DAY = { used: 0, best: null, potion: null };   // 금요일 출석: 도전 3번, 가장 좋은 성적
+const DEX = new Set();                              // 마법약 도감 (출석으로 A 이상)
+function segButtons(el, items, get, set, dis) {
+  el.innerHTML = items.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; set(b.dataset.v); lobbySync(); };
+}
+function segSync(el, val, dis) { for (const b of el.children) { b.classList.toggle('on', b.dataset.v === String(val)); b.disabled = !!(dis && dis(b.dataset.v)); } }
+const locked = () => S.day === 'attend' && DAY.potion && DAY.used < CFG.attempts;
+function lobbySync() {
+  if (locked()) { S.potion = DAY.potion; S.stage = potionById(DAY.potion).stage; }
+  if (potionById(S.potion).stage !== S.stage) S.potion = POTIONS.find(p => p.stage === S.stage).id;
+  segButtons($('potSeg'), POTIONS.filter(p => p.stage === S.stage).map(p => [p.id, p.name + (p.maple ? ' ✦' : '')]), () => S.potion, v => S.potion = v);
+  segSync($('daySeg'), S.day); segSync($('speedSeg'), S.speed);
+  segSync($('stageSeg'), S.stage, v => locked() && +v !== S.stage);
+  segSync($('potSeg'), S.potion, v => locked() && v !== S.potion);
+  const P = potionById(S.potion);
+  $('potNote').textContent = (locked() ? '같은 날에는 모두 같은 마법약을 만들어요. ' : '') + P.note + (P.maple ? ' (✦ 메이플 오리지날)' : '') + (CFG.oHand && P.stage >= CFG.oHand.stage ? ` · ${P.stage}단계 O는 손 몫(손질·젓기·불 40점)에서 ${Math.round(40 * CFG.oHand.min)}점 이상이어야 받아요.` : '');
+  const left = CFG.attempts - DAY.used;
+  $('dayNote').textContent = S.day === 'attend'
+    ? (left > 0 ? `오늘 도전 ${DAY.used}/${CFG.attempts}번 썼어요 · 최고 성적 ${DAY.best ? DAY.best.grade : '없음'}. 시작하면 도전 1번을 써요.` : `오늘 도전 3번을 다 썼어요 (최고 성적 ${DAY.best ? DAY.best.grade : '없음'}). 더 하면 연습이에요.`)
+    : '그날 출석 수업이 아닌 날은 연습: 몇 번이든, 출석과 보상 없이 들어요.';
+  $('startBtn').textContent = S.day === 'attend' && left > 0 ? `수업 시작 (도전 ${DAY.used + 1}/${CFG.attempts})` : '연습 시작';
+}
+segButtons($('daySeg'), [['attend', '금요일 · 출석 수업 (도전 3번)'], ['practice', '다른 날 · 연습']], () => S.day, v => S.day = v);
+segButtons($('stageSeg'), STAGES.map(s => [s.n, `${s.n}단계 · ${s.weeks}`]), () => S.stage, v => S.stage = +v);
+segButtons($('speedSeg'), [['1', '1배'], ['1.5', '1.5배'], ['2', '2배']], () => S.speed, v => S.speed = +v);
+$('timerChk').onchange = e => S.timer = e.target.checked;
+$('ansChk').onchange = e => S.answer = e.target.checked;
+$('resetBtn').onclick = () => { DAY.used = 0; DAY.best = null; DAY.potion = null; DEX.clear(); lobbySync(); };
+lobbySync();
+function heroDraw() { drawHero($('heroCv')); }
+heroDraw(); setTimeout(heroDraw, 700); // 글꼴이 늦게 오면 다시 그림
+
+// ---- 게임 상태 ----
+const cv = $('cv'); const DPR = Math.min(2, window.devicePixelRatio || 1);
+cv.width = 1280 * DPR; cv.height = 720 * DPR; const g = cv.getContext('2d');
+let bg = null, st = null;
+const U = { phase: 'idle', t: 0, paused: false, memoPick: false, attend: false, attempt: 0, bubbleT: 0, flareT: 0, bannerT: 0, clock: 0 };
+let B = { mode: null };          // 도마
+const SI = { drag: false, last: 0, acc: 0, kacc: 0 }; // 젓기 입력
+const FX = { liquid: '#4d6b5e', target: '#4d6b5e', murk: 0, glow: 0, sag: 0, spoonA: 0, parts: [], drops: [], steamT: 0 };
+const keys = {};
+let DRAG = null;
+
+function say(txt, sec = 2.8) { const b = $('bubble'); b.textContent = txt; b.classList.add('on'); U.bubbleT = sec; }
+function banner(txt, sec = 1.4) { const b = $('banner'); b.textContent = txt; b.classList.add('on'); U.bannerT = sec; }
+
+function startBrew() {
+  const P = potionById(S.potion);
+  U.attend = S.day === 'attend' && DAY.used < CFG.attempts;
+  if (U.attend) { DAY.used++; DAY.potion = P.id; U.attempt = DAY.used; }
+  st = newBrew({ potion: P.id, rand: Math.random, noLimit: !S.timer });
+  Object.assign(U, { phase: 'intro', t: 0, paused: false, memoPick: false, flareT: 0 });
+  B = { mode: null }; Object.assign(SI, { drag: false, acc: 0, kacc: 0 });
+  Object.assign(FX, { liquid: '#4d6b5e', target: '#4d6b5e', murk: 0, glow: 0, sag: 0, spoonA: 0, parts: [], drops: [] });
+  for (const k in keys) keys[k] = false;
+  if (!bg) bg = makeDungeon(1280, 720);
+  $('pause').hidden = true; $('memoText').classList.remove('on'); $('memoText').textContent = '';
+  $('shelf').classList.remove('peek'); $('tip').hidden = true; $('ghost').hidden = true;
+  buildCard(); buildShelf(); syncAll();
+  showScreen('game');
+  banner(`오늘의 마법약: ${P.name}`, 1.6); say(pick(SNAPE.start));
+  try { cv.focus(); } catch (e) { }
+}
+
+// ---- 화면 만들기 ----
+function buildCard() {
+  const P = st.P;
+  $('pName').textContent = P.name;
+  $('pLook').innerHTML = Object.entries(P.look).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  $('pTraits').innerHTML = P.card.map(t => `<span class="chip">${t}</span>`).join('');
+  $('pSnape').textContent = P.snape;
+  $('clsStage').textContent = `${P.stage}단계`;
+  $('clsMode').textContent = U.attend ? `금요일 출석 · 도전 ${U.attempt}/${CFG.attempts}` : '연습 (출석·보상 없음)';
+  $('tries').querySelector('em').innerHTML = U.attend ? Array.from({ length: CFG.attempts }, (_, i) => `<i class="${i < DAY.used ? 'used' : ''} ${i === U.attempt - 1 ? 'now' : ''}"></i>`).join('') : '<span>연습</span>';
+}
+function iconCanvas(id, px) {
+  const c = document.createElement('canvas'); c.width = px * 2; c.height = px * 2;
+  const gg = c.getContext('2d'); const I = ING[id];
+  if (gg) drawIcon(gg, I.shape, I.color, px, px, px * 0.78, id.length * 7);
+  return c;
+}
+function buildShelf() {
+  const sh = $('shelf'); sh.innerHTML = '';
+  st.slots.forEach((s, i) => {
+    const col = document.createElement('div'); col.className = 'col'; col.dataset.slot = i;
+    col.innerHTML = `<h4>${i + 1} · ${s.type}${s.prep ? ' · 손질' : ''}</h4>`;
+    s.shelf.forEach((id, k) => {
+      const it = document.createElement('div'); it.className = 'item'; it.dataset.id = id; it.dataset.slot = i; it.dataset.k = k;
+      it.appendChild(iconCanvas(id, 26));
+      const tx = document.createElement('div'); tx.innerHTML = `<div class="nm">${esc(ING[id].name)}</div><div class="tr">${ING[id].traits.join(' · ')}</div>`;
+      it.appendChild(tx);
+      const kk = document.createElement('span'); kk.className = 'k'; kk.textContent = k + 1; it.appendChild(kk);
+      col.appendChild(it);
+    });
+    sh.appendChild(col);
+  });
+}
+function syncAll() { shelfSync(); recipeSync(); boardSync(); stirSync(); fireSync(); memoSync(); wandSync(); }
+const boardBusy = () => B.mode != null;
+function canPut() { return st && U.phase === 'brew' && !U.paused && !boardBusy() && !U.memoPick; }
+function shelfSync() {
+  const cur = nextSlot(st);
+  for (const col of $('shelf').children) {
+    const i = +col.dataset.slot; const s = st.slots[i];
+    col.classList.toggle('cur', i === cur && U.phase === 'brew');
+    col.classList.toggle('filled', s.state !== 'empty');
+    col.classList.toggle('dim', i !== cur && s.state === 'empty');
+    for (const it of col.querySelectorAll('.item')) {
+      const id = it.dataset.id;
+      it.classList.toggle('tried', s.tried.includes(id));
+      it.classList.toggle('inside', s.state !== 'empty');
+      it.classList.toggle('answer', S.answer && id === st.P.slots[i].ans);
+      it.querySelector('.k').style.display = i === cur ? '' : 'none';
+    }
+  }
+}
+function recipeSync() {
+  const P = st.P; const rows = [];
+  st.steps.forEach((step, k) => {
+    const cur = k === st.si && U.phase === 'brew';
+    if (step.kind === 'slot') {
+      const s = st.slots[step.i]; let txt, cls = '';
+      if (s.state === 'done') { txt = `넣음: <b>${esc(ING[s.ing].name)}</b>${s.miss ? ' · 두 번째에' : ''}`; cls = 'ok'; }
+      else if (s.state === 'zero') { txt = `0점: ${esc(ING[s.ing].name)} (저절로)`; cls = 'zero'; }
+      else txt = cur ? '지금 넣을 칸' : '비어 있음';
+      rows.push(`<li class="${cls} ${cur ? 'cur' : ''} ${U.memoPick ? 'pick' : ''}" data-slot="${step.i}"><span class="n">${step.i + 1}</span><span class="ty">${s.type}${s.prep ? '<span class="pm">손질</span>' : ''}</span><span class="st">${txt}</span></li>`);
+    } else if (step.kind === 'stir') {
+      let txt;
+      if (st.stir && cur) txt = `젓는 중 ${st.stir.idx}/${st.stir.seq.length}${st.stir.wrong + st.stir.extra ? ` · 틀림 ${st.stir.wrong + st.stir.extra}` : ''}`;
+      else if (k < st.si) { const L = st.stirLog[0]; const e = L ? L.wrong + L.extra + L.missing : 0; txt = e ? `저음 · 틀림 ${e}번` : '다 저음'; }
+      else txt = '아직';
+      rows.push(`<li class="sub ${cur ? 'cur' : ''}"><span class="n">↻</span><span class="st">젓기 · ${txt}</span></li>`);
+    } else {
+      const txt = st.offDone || st.offAuto ? '내림' : st.offSkipped ? '안 내리고 지나감!' : cur ? `지금 <span class="kbd">F</span>` : '아직';
+      rows.push(`<li class="sub ${cur ? 'cur' : ''}"><span class="n">불</span><span class="st">불에서 내리기 · ${txt}</span></li>`);
+    }
+  });
+  $('rList').innerHTML = rows.join('');
+  $('rHint').textContent = U.memoPick ? '메모를 볼 칸을 고르세요 (숫자 키 또는 클릭, Esc 취소)' : P.fireNeed != null ? '불 세기는 특징 카드에 적힌 대로 맞춰 두세요.' : '위에서부터 순서대로 채워요.';
+}
+function boardSync() {
+  const bd = $('board'); const need = st && U.phase === 'brew' && needsPrep(st);
+  bd.className = boardBusy() ? 'on hot' : need ? 'on' : 'off';
+  const ver = `${B.mode}|${B.method}|${B.ing}|${need}|${S.answer}|${B.presses ? B.presses.length : 0}`;
+  if (bd.dataset.ver === ver) return; bd.dataset.ver = ver;
+  const body = $('bBody'), sl = st && st.P.slots[nextSlot(st)];
+  if (!B.mode) {
+    $('bState').textContent = need ? '손질 칸' : '';
+    body.innerHTML = need ? '<div>이 칸 재료는 도마에서 손질해요. 선반에서 재료를 끌어 오세요 (가마솥에 놓아도 도마로 와요).</div>' : '<div>손질 표시가 있는 칸에서만 켜져요.</div>';
+    return;
+  }
+  const head = `<div class="bing"></div>`;
+  if (B.mode === 'hold') {
+    $('bState').textContent = '손질법 고르기';
+    body.innerHTML = head + PREP_KEYS.map((m, i) => `<button class="mbtn ${S.answer && sl && sl.prep === m ? 'answer' : ''}" data-m="${m}">${CFG.prep[m].name} <span class="kbd">${i + 1}</span></button>`).join('') + '<button class="linkbtn" id="bCancel">선반에 돌려놓기</button>';
+  } else if (B.mode === 'action') {
+    const C = CFG.prep[B.method];
+    $('bState').textContent = C.name;
+    if (B.method === 'juice') body.innerHTML = head + `<div class="gbar"><span class="zone" style="left:${C.band[0] * 100}%;width:${(C.band[1] - C.band[0]) * 100}%"></span><span class="fill" id="bFill"></span></div><div><span class="kbd">Space</span>나 도마를 누르고 있다가 초록 칸에서 떼요. 끝까지 가면 즙이 튀어요.</div>`;
+    else body.innerHTML = head + `<div class="gbar"><span class="zone" style="left:${(0.5 - C.tol / 2) * 100}%;width:${C.tol * 100}%"></span><span class="needle" id="bNeedle"></span></div><div class="pdots">${Array.from({ length: C.presses }, (_, k) => { const a = B.presses[k]; return `<i class="${a == null ? '' : a >= 0.8 ? 'ok' : a > 0.3 ? 'mid' : 'no'}"></i>`; }).join('')}</div><div>${B.method === 'pound' ? '공이' : '칼'}가 초록 칸에 올 때 <span class="kbd">Space</span> 또는 도마 누르기</div>`;
+  } else if (B.mode === 'done') {
+    $('bState').textContent = '손질 끝';
+    body.innerHTML = head + `<div>손맛 ${Math.round(B.q * 100)}%${B.splash ? ' · 즙이 튀었어요' : ''}</div>`;
+  }
+  const bi = body.querySelector('.bing'); if (bi) { bi.appendChild(iconCanvas(B.ing, 23)); const sp = document.createElement('span'); sp.textContent = ING[B.ing].name; bi.appendChild(sp); }
+}
+function stirSync() {
+  const box = $('stirBox'); const S2 = st && st.stir;
+  box.hidden = !S2 || U.phase !== 'brew';
+  if (!S2) return;
+  const full = S2.idx >= S2.seq.length;
+  box.classList.toggle('full', full);
+  $('stirArrow').textContent = full ? '✓' : DIR[S2.seq[S2.idx]];
+  $('stirDots').innerHTML = S2.seq.map((d, k) => `<i class="${k < S2.idx ? 'done' : ''} ${k === S2.idx ? 'cur' : ''}">${DIR[d]}</i>`).join('');
+  const err = S2.wrong + S2.extra;
+  $('stirHint').textContent = (full ? '다 저었어요. 더 저으면 틀려요. 다음으로!' : `${DIRNAME[S2.seq[S2.idx]]}으로. 가마솥 위에서 누른 채 원 그리기 또는 ←/→ 꾹`) + (err ? ` · 틀림 ${err}` : '');
+}
+function fireSync() {
+  const P = st.P, fb = $('fireBox'); let h;
+  if (P.fireNeed != null) h = `<span>불 세기</span>` + CFG.fire.names.map((n, i) => `<button data-f="${i}" class="${st.fire.lvl === i ? 'on' : ''} ${U.flareT > 0 && st.fire.lvl === i ? 'flash' : ''}">${n} <span class="kbd">${'ASD'[i]}</span></button>`).join('');
+  else if (P.offFireBefore != null) h = st.onFire ? `<button id="offBtn" ${canOff(st) && U.phase === 'brew' ? '' : 'disabled'}>불에서 내리기 <span class="kbd">F</span></button>` : '<span>불에서 내렸어요</span>';
+  else h = '<span>불: 중간 (이 약은 불 조절이 없어요)</span>';
+  if (fb.dataset.h !== h) { fb.dataset.h = h; fb.innerHTML = h; }
+}
+function memoSync() {
+  const b = $('memoBtn'); b.classList.toggle('pick', U.memoPick); b.classList.toggle('used', !!st.memo);
+}
+function wandSync() { $('wandBtn').disabled = !(st && U.phase === 'brew' && allFilled(st) && !boardBusy()); }
+
+// ---- 행동 ----
+function stagePosOf(el) {
+  const r = el.getBoundingClientRect(), sr = $('stage').getBoundingClientRect();
+  if (!sr.width) return { x: 560, y: 560 };
+  return { x: (r.left + r.width / 2 - sr.left) / sr.width * 1280, y: (r.top + r.height / 2 - sr.top) / sr.height * 720 };
+}
+function putIng(id, from) {
+  if (!canPut()) return;
+  const i = nextSlot(st); if (i < 0) return;
+  const s = st.slots[i]; if (!s.shelf.includes(id) || s.tried.includes(id)) return;
+  $('tip').hidden = true;
+  if (s.prep) { B = { mode: 'hold', ing: id, from }; syncAll(); return; }
+  doAdd(id, null, from);
+}
+function doAdd(id, prep, from) {
+  const P = st.P; const before = nextSlot(st);
+  const r = addIngredient(st, id, prep);
+  if (r.err) return;
+  const fp = from || { x: 798, y: 240 };
+  FX.drops.push({ x0: fp.x, y0: fp.y, t: 0, dur: 0.45, col: ING[id].color, ok: r.ok });
+  if (r.melt) { say(pick(SNAPE.melt), 4); endBrew(); return; }
+  if (r.ok) {
+    const filled = st.slots.filter(s => s.state !== 'empty').length;
+    FX.target = mix(mix('#4d6b5e', P.color, filled / P.slots.length), ING[id].color, 0.12);
+    if (r.prepOk === false) say(pick(SNAPE.prepBad)); else if (Math.random() < 0.35) say(pick(SNAPE.right), 1.6);
+    if (allFilled(st)) say(pick(SNAPE.done));
+  } else {
+    FX.murk = Math.min(0.85, FX.murk + 0.45); smoke(18, '60,58,50');
+    if (r.zero) {
+      const ans = P.slots[before].ans; say(pick(SNAPE.zero), 3);
+      FX.drops.push({ x0: 560, y0: 90, t: -0.35, dur: 0.5, col: ING[ans].color, ok: true });
+      const filled = st.slots.filter(s => s.state !== 'empty').length;
+      FX.target = mix('#4d6b5e', P.color, filled / P.slots.length * 0.7);
+    } else say(pick(SNAPE.wrong));
+  }
+  syncAll();
+}
+function smoke(n, c) { for (let i = 0; i < n; i++) FX.parts.push({ kind: 'smoke', x: CAUL.x + (Math.random() - 0.5) * 160, y: CAUL.rimY - 5, vx: (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 50, r: 10 + Math.random() * 14, life: 1.4 + Math.random(), max: 2.2, c }); }
+function splash(x, y, col, n = 12) { for (let i = 0; i < n; i++) { const a = Math.PI + Math.random() * Math.PI, s = 60 + Math.random() * 120; FX.parts.push({ kind: 'drop', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 3, life: 0.5 + Math.random() * 0.3, max: 0.8, col }); } }
+
+function chooseMethod(m) { if (B.mode !== 'hold' || U.paused) return; Object.assign(B, { mode: 'action', method: m, t: 0, presses: [], fill: 0, holding: false }); syncAll(); }
+function boardCancel() { if (B.mode !== 'hold') return; B = { mode: null }; syncAll(); }
+function prepPress() {
+  if (B.mode !== 'action' || U.paused) return;
+  const C = CFG.prep[B.method];
+  if (B.method === 'juice') { B.holding = true; return; }
+  B.presses.push(pressAcc(needleAt(B.t, C.period), C.tol));
+  if (B.presses.length >= C.presses) finishPrep(B.presses.reduce((a, b) => a + b, 0) / B.presses.length);
+  else boardSync();
+}
+function prepRelease() { if (B.mode === 'action' && B.method === 'juice' && B.holding) finishPrep(juiceAcc(B.fill)); }
+function finishPrep(q, splashed) { Object.assign(B, { mode: 'done', q, splash: !!splashed, doneT: 0, holding: false }); syncAll(); }
+
+function stirInput(dir) {
+  const r = stirTurn(st, dir); if (r.err) return;
+  splash(CAUL.x + (Math.random() - 0.5) * 120, CAUL.rimY, FX.liquid, 4);
+  if (!r.ok) { say(pick(SNAPE.stirBad), 2); FX.murk = Math.min(0.85, FX.murk + 0.15); }
+  stirSync(); recipeSync();
+}
+function checkTurns(accKey) {
+  const T = Math.PI * 2;
+  while (SI[accKey] >= T && st.stir) { SI[accKey] -= T; stirInput('cw'); }
+  while (SI[accKey] <= -T && st.stir) { SI[accKey] += T; stirInput('ccw'); }
+}
+function setFireLvl(l) { if (!st || U.phase !== 'brew' || U.paused || !st.fire) return; setFire(st, l); fireSync(); }
+function offFire() { if (!st || U.phase !== 'brew' || U.paused) return; if (takeOffFire(st).ok) { say(pick(SNAPE.off)); smoke(10, '200,200,200'); syncAll(); } }
+function memoToggle() {
+  if (!st || U.phase !== 'brew' || U.paused || st.memo) return;
+  U.memoPick = !U.memoPick; syncAll();
+}
+function pickMemo(i) {
+  if (!U.memoPick) return;
+  const m = useMemo(st, i); U.memoPick = false;
+  if (m) {
+    const s = st.slots[i];
+    $('memoText').innerHTML = `${i + 1}칸 (${s.type}): ${esc(ING[m.ans].name)}${m.prep ? `<br>${PREP_MEMO[m.prep]}` : ''}`;
+    $('memoText').classList.add('on'); say(pick(SNAPE.memo), 3.4);
+  }
+  syncAll();
+}
+function wand() {
+  if (!st || U.phase !== 'brew' || U.paused || !allFilled(st) || boardBusy()) return;
+  finishBrew(st, 'wand'); endBrew();
+}
+function endBrew() {
+  const r = st.result; U.t = 0; U.memoPick = false; B = { mode: null };
+  if (st.melt) U.phase = 'melting';
+  else {
+    U.phase = 'finishing';
+    if (r.reason === 'time') banner('시간 끝!', 1.4);
+    FX.target = r.total >= 60 ? st.P.color : mix(st.P.color, '#5d5a3c', 0.65);
+    for (let i = 0; i < 30; i++) FX.parts.push({ kind: 'spark', x: 640 + Math.random() * 60, y: 120 + Math.random() * 40, vx: -120 - Math.random() * 180, vy: 40 + Math.random() * 120, r: 2 + Math.random() * 2, life: 0.8 + Math.random() * 0.5, max: 1.3 });
+  }
+  if (U.attend) {
+    const better = !DAY.best || gradeRank(r.grade) < gradeRank(DAY.best.grade) || (r.grade === DAY.best.grade && r.total > DAY.best.total);
+    if (better) DAY.best = { grade: r.grade, total: r.total };
+  }
+  $('tip').hidden = true; syncAll();
+}
+
+// ---- 결과 ----
+function showResult() {
+  U.phase = 'result'; showScreen('result');
+  const r = st.result, P = st.P, gi = gradeInfo(r.grade);
+  $('resHead').innerHTML = `<div class="gl ${r.grade}">${r.grade}</div><div><h2>${gi.name} · ${esc(P.name)}</h2><p>${P.stage}단계 · ${U.attend ? `금요일 출석 도전 ${U.attempt}/${CFG.attempts}` : '연습'} · 걸린 시간 ${Math.floor(r.time / 60)}분 ${Math.round(r.time % 60)}초</p><div class="sc">${r.total}점</div></div>`;
+  const slotTxt = r.rows.map(x => `${x.i + 1}칸 ${x.state === 'done' ? (x.miss ? '두 번째에' : '맞음') : x.state === 'zero' ? '0점' : '못 넣음'}`).join(' · ');
+  const rows = [[`재료 (${P.slots.length}칸)`, r.ing, r.ingTot, slotTxt]];
+  if (r.prepTot) rows.push(['손질', r.prep, r.prepTot, r.rows.filter(x => x.prep != null).map(x => { const s = st.slots[x.i]; return `${x.i + 1}칸 ${s.state !== 'done' ? '못 함' : x.prepOk ? `${CFG.prep[s.prepM].name} 손맛 ${Math.round(s.prepQ * 100)}%` : `방법 틀림 (정답 ${CFG.prep[s.prep].name})`}`; }).join(' · ')]);
+  const sp = r.stirParts;
+  rows.push(['젓기', r.stir, r.stirTot, sp ? `${sp.need}번 중 반대 방향 ${sp.wrong} · 더 저음 ${sp.extra} · 덜 저음 ${sp.missing}` : '젓기 차례까지 못 감']);
+  if (r.fireTot) rows.push(['불 세기', r.fire, r.fireTot, `카드대로(${CFG.fire.names[P.fireNeed]}) 끓인 시간 ${Math.round((r.fireShare || 0) * 100)}%`]);
+  $('resTable').innerHTML = `<tr><th>점수 내역</th><th></th><th>내용</th></tr>` + rows.map(x => `<tr><td>${x[0]}</td><td class="v">${nf(x[1])} / ${x[2]}</td><td class="d">${x[3]}</td></tr>`).join('') + `<tr class="tot"><td>합계</td><td class="v">${r.total} / 100</td><td></td></tr>`;
+  const notes = [];
+  const meltTail = r.rawTotal > r.total ? ` 점수도 ${r.rawTotal}점에서 ${r.total}점으로 내려가요.` : '';
+  if (r.melt === 'hot') notes.push('고슴도치 가시를 불에서 내리기 전에 넣어 가마솥이 녹았어요. 그래서 T예요.' + meltTail);
+  if (r.melt === 'zeros') notes.push('0점 칸이 3개라 가마솥이 녹았어요. 그래서 T예요.' + meltTail);
+  if (r.capped) notes.push(`교과서 메모를 써서 이번 도전은 E까지만 받아요 (원래 ${r.rawGrade}).`);
+  if (r.handCapped) notes.push(`90점을 넘었지만 손 몫(손질·젓기·불)이 ${nf(r.hand)} / ${r.handTot}점이라 E예요. ${P.stage}단계 O는 손 몫 ${nf(r.handTot * CFG.oHand.min)}점 이상이어야 해요.`);
+  if (r.reason === 'time') notes.push('제한 시간 3분이 끝났어요. 못 채운 칸은 0점이에요.');
+  $('resNote').textContent = notes.join(' ');
+  // 보상
+  const R = [], best = DAY.best;
+  if (U.attend) {
+    const bg2 = gradeInfo(best.grade);
+    R.push(`<div><b>출석 인정</b> · 수업 도장 1개 (P 이하도 출석이에요)</div>`);
+    R.push(`<div>오늘 최고 성적 <b>${best.grade}</b> (도전 ${DAY.used}/${CFG.attempts}) 기준: 기숙사 점수 <b>${bg2.house}</b>, 이벤트 재화 <b>${bg2.cur}</b></div>`);
+  } else {
+    R.push(`<div><b>연습이라 출석과 보상은 없어요.</b></div><div class="note">금요일 출석 도전이었다면 이번 성적(${r.grade})으로 기숙사 점수 ${gi.house}, 이벤트 재화 ${gi.cur}.</div>`);
+  }
+  const would = U.attend ? '' : '(출석이었다면) ';
+  if (r.grade === 'O') R.push(`<div class="good">${would}펠릭스 펠리시스 1병: 다음 결투 클럽 카드 팩 1회는 아직 없는 카드 (이벤트 기간 최대 3병)</div>`);
+  if (P.id === 'poly' && gradeRank(r.grade) <= gradeRank('A')) R.push(`<div class="good">${would}폴리주스 변신: 고른 머리카락 주인(하인즈·릴리 등)의 모습으로 30분, 외형만 바뀌어요</div>`);
+  if (gradeRank(r.grade) <= gradeRank('A')) {
+    if (U.attend && !DEX.has(P.id)) { DEX.add(P.id); R.push(`<div class="good">마법약 도감에 ${esc(P.name)}이(가) 올랐어요 (${DEX.size}/7)</div>`); }
+    else if (!U.attend) R.push(`<div class="note">출석이었다면 처음 A 이상인 마법약은 도감에 올라요.</div>`);
+  }
+  R.push(`<div class="note">마법약 도감 ${DEX.size}/7 · 7종을 모두 A 이상이면 의자 '부글부글 가마솥'과 칭호 '마법약 명인'.${DEX.size >= 7 ? ' <b>다 모았어요!</b>' : ''}</div>`);
+  R.push(`<div class="note">프로토타입이라 실제로 주지는 않아요. 메소·경험치·성장 재화는 주지 않는 수업이에요.</div>`);
+  $('resReward').innerHTML = R.join('');
+  $('resLog').textContent = st.log.join('\n'); $('copyMsg').textContent = '';
+  const left = CFG.attempts - DAY.used;
+  $('againBtn').textContent = S.day === 'attend' ? (left > 0 ? `다시 하기 (도전 ${DAY.used + 1}/${CFG.attempts})` : '연습으로 다시 하기') : '다시 하기';
+}
+
+// ---- 프레임 ----
+function update(dt) {
+  U.clock += dt;
+  if (U.bannerT > 0) { U.bannerT -= dt; if (U.bannerT <= 0) $('banner').classList.remove('on'); }
+  if (!st || U.paused || U.phase === 'idle' || U.phase === 'result') return;
+  const sdt = dt * S.speed;
+  U.t += sdt;
+  if (U.bubbleT > 0) { U.bubbleT -= sdt; if (U.bubbleT <= 0) $('bubble').classList.remove('on'); }
+  // 그림 효과
+  FX.liquid = mix(FX.liquid, FX.target, Math.min(1, sdt * 2.2));
+  const baseMurk = Math.min(0.5, st.murk * 0.08); FX.murk = Math.max(baseMurk, FX.murk - sdt * 0.25);
+  for (const d of FX.drops) { d.t += sdt; if (d.t >= d.dur && !d.fin) { d.fin = true; splash(CAUL.x, CAUL.rimY, d.col, 12); if (!d.ok) smoke(8, '60,58,50'); } }
+  FX.drops = FX.drops.filter(d => !d.fin);
+  for (const p of FX.parts) { p.life -= sdt; p.x += p.vx * sdt; p.y += p.vy * sdt; if (p.kind === 'drop') p.vy += 500 * sdt; }
+  FX.parts = FX.parts.filter(p => p.life > 0);
+  FX.steamT -= sdt; if (FX.steamT <= 0) { FX.steamT = 0.25; FX.parts.push({ kind: 'smoke', x: CAUL.x + (Math.random() - 0.5) * 150, y: CAUL.rimY - 4, vx: (Math.random() - 0.5) * 12, vy: -22 - Math.random() * 20, r: 8 + Math.random() * 8, life: 2, max: 2.4, c: '230,235,225' }); }
+
+  if (U.phase === 'intro') { if (U.t > 1.6) { U.phase = 'brew'; U.t = 0; syncAll(); } return; }
+  if (U.phase === 'finishing') { FX.glow = Math.max(0, 1 - Math.abs(U.t - 0.6) * 1.2); if (U.t > 2.2) showResult(); return; }
+  if (U.phase === 'melting') { FX.sag = Math.min(1, U.t / 1.6); FX.murk = 0.85; if (Math.random() < 0.4) smoke(2, '90,140,60'); if (U.t > 2.8) showResult(); return; }
+  // brew
+  const ev = tick(st, sdt);
+  if (U.flareT > 0) { U.flareT -= sdt; if (U.flareT <= 0) fireSync(); }
+  if (ev === 'flare') { say(pick(SNAPE.flare), 2); U.flareT = 2; fireSync(); }
+  if (ev === 'time') { endBrew(); return; }
+  // 도마
+  if (B.mode === 'action') {
+    B.t += sdt;
+    if (B.method === 'juice') { if (B.holding) { B.fill += sdt / CFG.prep.juice.fill; if (B.fill >= 1) finishPrep(0, true); } const f = $('bFill'); if (f) f.style.width = Math.min(100, B.fill * 100) + '%'; }
+    else { const n = $('bNeedle'); if (n) n.style.left = (needleAt(B.t, CFG.prep[B.method].period) * 100) + '%'; }
+  } else if (B.mode === 'done') { B.doneT += sdt; if (B.doneT > 0.55) { const b = B; B = { mode: null }; doAdd(b.ing, { method: b.method, q: b.q }, { x: 798, y: 240 }); } }
+  // 키보드로 젓기
+  const kd = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  if (kd && st.stir) { const d = kd * Math.PI * 2 / CFG.stirTurnSec * sdt; FX.spoonA += d; SI.kacc += d; checkTurns('kacc'); } else SI.kacc = 0;
+}
+function hudTimer() {
+  if (!st) return;
+  const tm = $('timer'), lim = st.limit;
+  if (!isFinite(lim)) { tm.querySelector('i').style.width = '100%'; tm.querySelector('span').textContent = `제한 없음 · ${fmtT(st.t)}`; tm.classList.add('off'); tm.classList.remove('low'); return; }
+  const left = Math.max(0, lim - st.t);
+  tm.querySelector('i').style.width = (left / lim * 100) + '%';
+  tm.querySelector('span').textContent = fmtT(Math.ceil(left - 1e-9));
+  tm.classList.toggle('low', left <= 30 && U.phase === 'brew'); tm.classList.remove('off');
+}
+function render() {
+  if (!st || !g) return;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (bg) g.drawImage(bg, 0, 0, 1280, 720);
+  // 선반 판
+  g.fillStyle = '#3a2716'; g.fillRect(320, 478, 952, 10);
+  const P = st.P; const fireLvl = P.fireNeed != null ? st.fire.lvl : 1;
+  drawCauldron(g, { liquid: FX.liquid, murk: FX.murk, t: U.clock, spoonA: st.stir && U.phase === 'brew' ? FX.spoonA : null, sag: FX.sag, fireLvl, off: !st.onFire, glow: FX.glow });
+  for (const d of FX.drops) {
+    if (d.t < 0) continue; const k = clamp(d.t / d.dur, 0, 1);
+    const x = d.x0 + (CAUL.x - d.x0) * k, y = d.y0 + (CAUL.rimY - d.y0) * k - Math.sin(k * Math.PI) * 80;
+    g.fillStyle = d.col; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); g.stroke();
+  }
+  drawParts(g, FX.parts);
+  if (st.stir && U.phase === 'brew') { // 젓는 방향 화살표를 가마솥 위에
+    const S2 = st.stir; if (S2.idx < S2.seq.length) {
+      const cw = S2.seq[S2.idx] === 'cw'; g.save(); g.strokeStyle = 'rgba(232,195,90,.75)'; g.lineWidth = 4; g.setLineDash([10, 8]);
+      g.beginPath(); g.ellipse(CAUL.x, CAUL.rimY + 2, CAUL.rx + 26, CAUL.ry + 22, 0, cw ? 0.3 : 2.8, cw ? 2.8 : 0.3, !cw); g.stroke(); g.restore();
+    }
+  }
+}
+
+// ---- 입력 ----
+function toStage(e) { const r = $('stage').getBoundingClientRect(); if (!r.width) return { x: e.clientX, y: e.clientY }; return { x: (e.clientX - r.left) / r.width * 1280, y: (e.clientY - r.top) / r.height * 720 }; }
+const inCauldron = p => ((p.x - CAUL.x) / 165) ** 2 + ((p.y - 255) / 140) ** 2 <= 1;
+const inBoard = p => p.x >= 700 && p.x <= 896 && p.y >= 118 && p.y <= 364;
+function tipFor(it) {
+  const id = it.dataset.id, I = ING[id], i = +it.dataset.slot, tp = $('tip');
+  tp.innerHTML = `<b>${esc(I.name)}</b><span class="ty">${st.slots[i].type} 칸 후보</span><div class="chips">${I.traits.map(t => `<span class="chip">${t}</span>`).join('')}</div>${I.note ? `<div class="nt">${esc(I.note)}</div>` : ''}${S.answer && id === st.P.slots[i].ans ? '<div class="nt">(테스트) 정답</div>' : ''}`;
+  const p = stagePosOf(it);
+  tp.style.left = clamp(p.x - 110, 330, 1020) + 'px'; tp.style.top = (p.y - 140) + 'px'; tp.hidden = false;
+}
+const shelfEl = $('shelf');
+shelfEl.addEventListener('pointerover', e => { const it = e.target.closest('.item'); if (it && st && !DRAG) tipFor(it); });
+shelfEl.addEventListener('pointerout', e => { const it = e.target.closest('.item'); if (it && !it.contains(e.relatedTarget)) $('tip').hidden = true; });
+shelfEl.addEventListener('pointerdown', e => {
+  const it = e.target.closest('.item'); if (!it || !canPut()) return;
+  if (+it.dataset.slot !== nextSlot(st) || it.classList.contains('tried')) return;
+  DRAG = { id: it.dataset.id, el: it, sx: e.clientX, sy: e.clientY, moved: false };
+});
+shelfEl.addEventListener('dblclick', e => { const it = e.target.closest('.item'); if (!it || !canPut() || +it.dataset.slot !== nextSlot(st)) return; putIng(it.dataset.id, stagePosOf(it)); });
+addEventListener('pointermove', e => {
+  if (DRAG) {
+    if (!DRAG.moved && Math.hypot(e.clientX - DRAG.sx, e.clientY - DRAG.sy) > 6) {
+      DRAG.moved = true; const gh = $('ghost'); gh.innerHTML = ''; const c = iconCanvas(DRAG.id, 32); c.style.width = '64px'; c.style.height = '64px'; gh.appendChild(c); gh.hidden = false; $('tip').hidden = true;
+    }
+    if (DRAG.moved) { const p = toStage(e); const gh = $('ghost'); gh.style.left = p.x + 'px'; gh.style.top = p.y + 'px'; }
+  }
+  if (SI.drag && st && st.stir && U.phase === 'brew' && !U.paused) {
+    const p = toStage(e); const a = Math.atan2((p.y - CAUL.rimY) * CAUL.rx / CAUL.ry, p.x - CAUL.x);
+    let d = a - SI.last; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+    SI.last = a; SI.acc += d; FX.spoonA = a; checkTurns('acc');
+  }
+});
+addEventListener('pointerup', e => {
+  if (DRAG) {
+    const D = DRAG; DRAG = null; $('ghost').hidden = true;
+    if (D.moved) { const p = toStage(e); if (inCauldron(p) || inBoard(p)) putIng(D.id, p); }
+  }
+  SI.drag = false; SI.acc = 0;
+  prepRelease();
+});
+cv.addEventListener('pointerdown', e => {
+  try { cv.focus(); } catch (er) { }
+  if (!st || U.phase !== 'brew' || U.paused) return;
+  const p = toStage(e);
+  if (st.stir && inCauldron(p)) { SI.drag = true; SI.acc = 0; SI.last = Math.atan2((p.y - CAUL.rimY) * CAUL.rx / CAUL.ry, p.x - CAUL.x); }
+});
+$('board').addEventListener('pointerdown', e => {
+  const mb = e.target.closest('.mbtn'); if (mb) { chooseMethod(mb.dataset.m); return; }
+  if (e.target.id === 'bCancel') { boardCancel(); return; }
+  if (B.mode === 'action') prepPress();
+});
+$('fireBox').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'offBtn') offFire(); else if (b.dataset.f != null) setFireLvl(+b.dataset.f); });
+$('rList').addEventListener('click', e => { const li = e.target.closest('li[data-slot]'); if (li && U.memoPick) pickMemo(+li.dataset.slot); });
+$('memoBtn').onclick = () => memoToggle();
+$('wandBtn').onclick = () => wand();
+
+addEventListener('keydown', e => {
+  const inGame = $('game').classList.contains('on');
+  if (e.code === 'Escape') { if (!inGame) return; if (U.memoPick) { U.memoPick = false; syncAll(); return; } togglePause(); return; }
+  if (!inGame || !st || U.paused || U.phase !== 'brew') return;
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+  if (e.key === 'Shift') $('shelf').classList.add('peek');
+  const dm = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+  if (dm) {
+    const k = +dm[2];
+    if (U.memoPick) { if (k <= st.slots.length) pickMemo(k - 1); }
+    else if (B.mode === 'hold') { if (k <= 3) chooseMethod(PREP_KEYS[k - 1]); }
+    else if (k <= 3 && canPut()) { const i = nextSlot(st); if (i >= 0) { const id = st.slots[i].shelf[k - 1]; const el = $('shelf').querySelector(`.item[data-slot="${i}"][data-k="${k - 1}"]`); putIng(id, el ? stagePosOf(el) : null); } }
+    return;
+  }
+  switch (e.code) {
+    case 'Space': if (!e.repeat) prepPress(); break;
+    case 'ArrowLeft': case 'ArrowRight': keys[e.code] = true; break;
+    case 'KeyA': setFireLvl(0); break; case 'KeyS': setFireLvl(1); break; case 'KeyD': setFireLvl(2); break;
+    case 'KeyF': offFire(); break;
+    case 'KeyM': memoToggle(); break;
+    case 'Enter': case 'NumpadEnter': wand(); break;
+    case 'Backspace': case 'KeyX': boardCancel(); break;
+  }
+});
+addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') keys[e.code] = false;
+  if (e.key === 'Shift') $('shelf').classList.remove('peek');
+  if (e.code === 'Space') prepRelease();
+});
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; $('shelf').classList.remove('peek'); });
+function togglePause() { if (!st || U.phase === 'result' || U.phase === 'idle') return; U.paused = !U.paused; $('pause').hidden = !U.paused; if (B.holding) B.holding = false; for (const k in keys) keys[k] = false; }
+$('pauseBtn').onclick = () => togglePause();
+$('resumeBtn').onclick = () => togglePause();
+$('quitBtn').onclick = () => { U.paused = false; $('pause').hidden = true; st = null; U.phase = 'idle'; showScreen('lobby'); lobbySync(); heroDraw(); };
+$('startBtn').onclick = () => startBrew();
+$('againBtn').onclick = () => startBrew();
+$('exitBtn').onclick = () => { st = null; U.phase = 'idle'; showScreen('lobby'); lobbySync(); heroDraw(); };
+$('copyBtn').onclick = async () => {
+  const txt = `마법약 수업 기록\n${$('resHead').textContent}\n` + $('resLog').textContent;
+  try { await navigator.clipboard.writeText(txt); $('copyMsg').textContent = '복사했어요'; } catch (e) { $('copyMsg').textContent = '복사가 막혀 있어요. 위 기록을 직접 선택해 복사해 주세요'; }
+};
+function focusCheck() { const on = $('game').classList.contains('on') && !document.hasFocus(); $('focusHint').hidden = !on; }
+addEventListener('focus', focusCheck); addEventListener('blur', focusCheck);
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  try {
+    update(dt);
+    if ($('game').classList.contains('on') && st) { render(); hudTimer(); }
+    if ((U.clock * 4 | 0) !== ((U.clock - dt) * 4 | 0)) focusCheck();
+  } catch (err) { console.error(err); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

@@ -90,3 +90,11 @@ html.light ::-webkit-scrollbar-track {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
+
+/* 게임을 화면 가득 펼쳤을 때 — 상단 메뉴를 숨기고 뒤 화면 스크롤을 멈춥니다 */
+html.game-wide {
+  overflow: hidden;
+}
+html.game-wide header {
+  display: none;
+}

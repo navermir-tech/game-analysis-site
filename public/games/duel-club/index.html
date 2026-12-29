@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>결투 클럽 프로토타입</title>
+<meta name="claude:search" content="결투 클럽 웹게임 프로토타입: 메이플스토리 × 해리 포터 카드 결투, AI 연습 상대와 3분 PVP">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 밤의 호그와트 결투 클럽, 긴장감 있지만 장난스러운 판
+IDEA: 대연회장에 마련된 결투 무대 + 아래에 카드 손패를 펼친 마법사의 책상
+PICTURE: 캔버스 결투장(발판 5개, 줄 4개, 중앙선)이 화면 대부분을 차지
+COLOUR and TYPE: 밤하늘 남색 바탕, 금박 테두리, 진영은 파랑/빨강. Gowun Batang 제목 + Noto Sans KR
+LAYOUT: 1280×720 고정 무대를 화면에 맞춰 축소 (iframe에 그대로 넣기 위함)
+*/
+:root{--night:#0f1430;--night2:#1b2250;--gold:#e7c46d;--gold2:#a8843a;--ink:#f6efd9;--muted:#b9b4a3;--blue:#4f86ff;--red:#ff5a4e;--spell:#1d2b5e;--summon:#1f5a3a;--maple:#3aa0ff;--panel:#161a33;--line:rgba(231,196,109,.35)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#070914;color:var(--ink);font:16px/1.45 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#wrap{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:absolute;left:50%;top:50%;margin:-360px 0 0 -640px;width:1280px;height:720px;transform-origin:center center;background:radial-gradient(120% 90% at 50% 10%,#26306a 0%,#141a3c 45%,#0a0d22 100%);overflow:hidden;border-radius:6px;box-shadow:0 20px 80px rgba(0,0,0,.6)}
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block}
+.serif{font-family:"Gowun Batang","Nanum Myeongjo",serif}
+.btn{background:linear-gradient(#2a3470,#1a2050);border:1px solid var(--gold2);border-radius:10px;padding:10px 18px;min-height:44px;font-weight:600;transition:transform .08s,border-color .15s}
+.btn:hover{border-color:var(--gold)}.btn:active{transform:translateY(1px)}
+.btn.gold{background:linear-gradient(#f0d27f,#b8903f);color:#2a1d05;border-color:#ffe7a3}
+.btn.small{min-height:36px;padding:6px 12px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--muted)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:8px 12px;min-height:40px;font-size:14px}
+.seg button.on{border-color:var(--gold);background:rgba(231,196,109,.16);color:#fff}
+
+/* 로비 */
+#lobby{padding:44px 56px;display:none;grid-template-columns:1.15fr .85fr;gap:36px}
+#lobby.on{display:grid}
+#lobby h1{font-size:52px;line-height:1.05;margin:0 0 6px;color:#fff;letter-spacing:-.5px}
+#lobby .sub{color:var(--muted);margin:0 0 26px}
+.hero{position:relative;height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0c1030}
+.hero canvas{width:100%;height:100%;display:block}
+.box{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:rgba(10,13,34,.55)}
+.box h3{margin:0 0 10px;font-size:16px;color:var(--gold)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;color:var(--muted)}
+.keys b{color:var(--ink);font-weight:600;white-space:nowrap}
+.kbd{display:inline-block;border:1px solid #6b6a8a;border-bottom-width:3px;border-radius:6px;padding:0 6px;font-size:12px;color:#fff;background:#20244a;margin-right:2px}
+.deckmini{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.deckmini span{font-size:13px;padding:3px 8px;border-radius:6px;background:var(--spell);border:1px solid var(--gold2)}
+.deckmini span.sm{background:var(--summon)}.deckmini span.mp{border-color:var(--maple)}
+.deckmini span.cp{background:#3b2a5a}.deckmini span.ar{background:#4a3416}
+details.test summary{cursor:pointer;color:var(--muted);font-size:14px}
+details.test label{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-top:8px;color:var(--muted)}
+details.test input{width:90px;font:16px inherit;background:#10142e;color:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+
+/* 덱 편성 */
+#deck{padding:22px 26px;display:none;grid-template-columns:1fr 300px;gap:20px}
+#deck.on{display:grid}
+#deck h2{margin:0;font-size:30px}
+.tabs{display:flex;gap:6px;margin:12px 0}
+.tabs button{border:1px solid var(--line);background:transparent;border-radius:8px 8px 0 0;padding:8px 14px;min-height:40px}
+.tabs button.on{background:rgba(231,196,109,.16);border-color:var(--gold)}
+#pool{height:560px;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-right:6px;align-content:start}
+.pcard{position:relative;text-align:left;border-radius:10px;padding:10px 10px 10px 44px;min-height:118px;background:linear-gradient(160deg,var(--spell),#141c42);border:2px solid var(--gold2)}
+.pcard.summon{background:linear-gradient(160deg,var(--summon),#123423)}
+.pcard.comp{background:linear-gradient(160deg,#3b2a5a,#221838);padding-left:10px}
+.pcard.arti{background:linear-gradient(160deg,#4a3416,#2a1d0b);padding-left:10px}
+.pcard.maple{border-color:var(--maple)}
+.pcard.sel{box-shadow:0 0 0 3px #fff,0 0 18px rgba(255,255,255,.4)}
+.pcard .cost{position:absolute;left:8px;top:8px;width:28px;height:28px;border-radius:50%;background:#2c66ff;display:grid;place-items:center;font-weight:700;font-size:15px;border:2px solid #cfe0ff}
+.pcard .nm{font-weight:700;font-size:15px;line-height:1.2}
+.pcard .aim{font-size:12px;color:#ffe9b0;margin:3px 0}
+.pcard .ds{font-size:13px;color:#e6e1d0}
+.pcard .pr{font-size:12px;color:var(--muted);margin-top:4px}
+.pcard .tagm{position:absolute;right:8px;top:6px;font-size:11px;color:#8fd0ff}
+.pcard .check{position:absolute;right:8px;bottom:6px;font-size:12px;color:#fff;background:#2b8a4b;border-radius:6px;padding:0 6px}
+#deckside{display:flex;flex-direction:column;gap:10px}
+#decklist{display:flex;flex-direction:column;gap:5px}
+#decklist .slot{display:flex;justify-content:space-between;gap:8px;border:1px dashed var(--line);border-radius:8px;padding:5px 10px;font-size:14px;min-height:32px}
+#decklist .slot.f{border-style:solid;background:rgba(255,255,255,.04)}
+#decklist .slot small{color:var(--muted)}
+.count{font-size:14px;color:var(--muted)}.count b{color:#fff}.count .bad{color:#ff8a7a}
+
+/* 결투 */
+#battle canvas{position:absolute;left:0;top:52px;width:1280px;height:548px}
+#hud-top{position:absolute;left:0;right:0;top:0;height:52px;display:grid;grid-template-columns:1fr 150px 1fr;gap:24px;align-items:center;padding:0 30px;background:linear-gradient(#0b0f26,rgba(11,15,38,.6))}
+.hp{position:relative;height:30px;border-radius:8px;background:#0a0c1c;border:1px solid #4a4f7a;overflow:hidden}
+.hp i{position:absolute;inset:0;width:100%;transition:width .15s}
+.hp .me{background:linear-gradient(#7fa6ff,#3d6be0)}.hp .op{background:linear-gradient(#ff9d93,#d8453a);left:auto;right:0}
+.hp .lag{background:rgba(255,255,255,.35);transition:width .8s .2s}
+.hp span{position:absolute;inset:0;display:flex;align-items:center;padding:0 12px;font-size:14px;font-weight:600;text-shadow:0 1px 2px #000;white-space:nowrap}
+.hp.r span{justify-content:flex-end}
+.hp.shake{animation:shake .25s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+#timer{text-align:center;border:1px solid var(--gold2);border-radius:10px;background:#0a0d22;padding:2px 0;line-height:1.1}
+#timer b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+#timer small{font-size:11px;color:var(--muted)}
+#timer.sd{border-color:var(--red);color:#ffb2a8}
+#hud-bot{position:absolute;left:0;right:0;bottom:0;height:120px;display:flex;align-items:center;gap:18px;padding:0 26px;background:linear-gradient(rgba(14,16,36,.92),#0b0d1f);border-top:1px solid var(--line)}
+#comp{position:relative;width:104px;height:100px;border:2px solid #77729a;border-radius:10px;background:#221a3a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:6px;flex:none}
+#comp.ready{border-color:var(--gold);box-shadow:0 0 16px rgba(231,196,109,.6)}
+#comp .cdv{position:absolute;inset:0 0 34px 0;display:grid;place-items:center;font-size:30px;font-weight:700;background:rgba(0,0,0,.45);border-radius:8px 8px 0 0}
+#comp .nm{font-size:13px;font-weight:600;text-align:center;line-height:1.15}
+#comp .k{font-size:11px;color:var(--muted)}
+#comp .face{position:absolute;top:10px;font-size:26px;opacity:.9}
+.lumi{position:absolute;top:4px;left:4px;right:4px;display:flex;gap:3px}.lumi i{flex:1;height:5px;border-radius:3px;background:#333}
+.lumi i.l{background:#ffe9a0}.lumi i.d{background:#9d7cff}
+#mp{flex:none;width:250px}
+#mp .lab{font-weight:700;margin-bottom:6px;font-size:15px}
+#mpcells{display:flex;gap:4px}
+#mpcells i{position:relative;flex:1;height:22px;border:1px solid #5a6aa8;border-radius:4px;background:#0d1230;overflow:hidden}
+#mpcells i b{position:absolute;inset:0;background:#3d6be0;transform-origin:left;transform:scaleX(0)}
+#mpcells i.part b{opacity:.45}
+#hand{display:flex;gap:10px;flex:none}
+.hcard{position:relative;width:98px;height:102px;border-radius:10px;border:2px solid var(--gold2);background:linear-gradient(160deg,var(--spell),#121a3e);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 6px 6px;text-align:center;font-size:13px;font-weight:600;line-height:1.2;transition:transform .1s, opacity .1s}
+.hcard.summon{background:linear-gradient(160deg,var(--summon),#11321f)}
+.hcard.maple{border-color:var(--maple)}
+.hcard .c{position:absolute;left:5px;top:5px;width:24px;height:24px;border-radius:50%;background:#2c66ff;display:grid;place-items:center;font-size:13px;border:2px solid #cfe0ff}
+.hcard .k{position:absolute;bottom:4px;font-size:11px;color:var(--muted);font-weight:400}
+.hcard .a{font-size:10px;color:#ffe9b0;font-weight:400;margin-top:4px}
+.hcard.no{filter:grayscale(1) brightness(.6)}
+.hcard.aim{transform:translateY(-10px);box-shadow:0 0 0 2px #fff,0 0 18px rgba(255,255,255,.5)}
+.hcard.cheap .c{background:#21a35b}
+.hcard.dear .c{background:#b33}
+#next{display:flex;flex-direction:column;gap:6px;flex:none}
+.ncard{width:74px;height:46px;border:2px dashed #6c6a8a;border-radius:8px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);line-height:1.15;text-align:center}
+.ncard b{color:#fff;font-weight:600}
+#arti{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+#arti .orb{width:58px;height:58px;border-radius:50%;border:3px solid #8a6cff;display:grid;place-items:center;font-size:13px;color:#cdbcff;flex:none;background:#1b1538}
+#arti .orb.lit{box-shadow:0 0 18px #b89cff}
+#arti .t{font-size:14px;font-weight:600}#arti .t small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+#copyc{display:none}
+#toast{position:absolute;left:50%;top:420px;transform:translateX(-50%);background:rgba(0,0,0,.75);border:1px solid #ff8a7a;color:#ffd0c8;padding:6px 16px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+#banner{position:absolute;left:0;right:0;top:230px;text-align:center;font-size:44px;font-weight:700;color:#fff;text-shadow:0 0 18px rgba(231,196,109,.9),0 2px 4px #000;opacity:0;transition:opacity .3s;pointer-events:none}
+#banner small{display:block;font-size:18px;font-weight:500;color:var(--gold)}
+#banner.on{opacity:1}
+#ophand{position:absolute;right:30px;top:58px;display:none;gap:6px;padding:6px 8px;border:1px solid #b2a6ff;border-radius:8px;background:rgba(20,14,40,.85);font-size:12px}
+#ophand.on{display:flex}#ophand span{padding:2px 6px;border-radius:5px;background:#2b2350}
+#focus{position:absolute;inset:0;display:none;place-items:center;background:rgba(5,7,18,.6);font-size:20px;z-index:5}
+#focus.on{display:grid}
+
+/* 오버레이 */
+.ovl{position:absolute;inset:0;display:none;place-items:center;background:rgba(5,7,18,.78);z-index:10}
+.ovl.on{display:grid}
+.card-ovl{width:560px;border:1px solid var(--gold2);border-radius:16px;background:linear-gradient(#1b2250,#10142f);padding:26px 30px;text-align:center}
+.card-ovl h2{margin:0 0 8px;font-size:34px}
+.spin{width:56px;height:56px;margin:16px auto;border-radius:50%;border:4px solid rgba(231,196,109,.2);border-top-color:var(--gold);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin:14px 0}
+.vs .who{border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px}
+.vs .who b{display:block;font-size:17px}
+#count{font-size:64px;font-weight:700;color:var(--gold);height:80px}
+
+/* 결과 */
+#result{padding:30px 46px;display:none;grid-template-columns:1fr 1fr;gap:28px}
+#result.on{display:grid}
+#result h1{font-size:64px;margin:0;line-height:1}
+#result .why{color:var(--muted);margin:6px 0 18px}
+table.st{width:100%;border-collapse:collapse;font-size:15px}
+table.st th,table.st td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:right;font-variant-numeric:tabular-nums}
+table.st th:first-child,table.st td:first-child{text-align:left;color:var(--muted)}
+table.st thead th{color:var(--gold);font-weight:600}
+.bars{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.bars div{display:grid;grid-template-columns:130px 1fr 52px;gap:8px;align-items:center;font-size:13px}
+.bars i{height:12px;border-radius:6px;background:linear-gradient(90deg,#e7c46d,#ff9b4a)}
+.bars span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.rew{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.rew div{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}.rew b{font-size:20px;color:var(--gold);display:block}
+#log{height:300px;overflow-y:auto;font-size:13px;color:var(--muted);background:rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}.hp.shake{animation:none}}
+
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+
+<section id="lobby" class="screen on">
+  <div>
+    <h1 class="serif">결투 클럽</h1>
+    <p class="sub">메이플스토리 × 해리 포터 · 덱과 판단으로 겨루는 3분 PVP · 게임성 검증용 프로토타입</p>
+    <div class="hero"><canvas id="heroCv" width="680" height="300"></canvas></div>
+    <div class="box" style="margin-top:16px">
+      <h3>조작</h3>
+      <div class="keys">
+        <b><span class="kbd">←</span><span class="kbd">→</span></b><span>이동 · <span class="kbd">↑</span><span class="kbd">↓</span> 줄 타기 · <span class="kbd">↓</span>+점프 아래 발판으로</span>
+        <b><span class="kbd">Alt</span> 또는 <span class="kbd">Space</span></b><span>점프 (줄에서 ←/→ + 점프로 뛰어내리기)</span>
+        <b><span class="kbd">1</span>~<span class="kbd">4</span></b><span>카드: 누르는 동안 사거리 표시, 떼면 시전 (소환은 누른 채 방향키·마우스로 발판 고르기)</span>
+        <b><span class="kbd">5</span> · <span class="kbd">6</span></b><span>동료 액티브 · 복제 카드(하얀 마법사)</span>
+        <b><span class="kbd">Esc</span></b><span>조준 취소 · 일시정지</span>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="box"><h3>내 기숙사</h3><div class="seg" id="houseSeg"></div></div>
+    <div class="box"><h3>내 덱</h3><div class="deckmini" id="deckMini"></div><button class="btn small" id="toDeck">덱 편성</button></div>
+    <div class="box"><h3>AI 연습 상대</h3>
+      <div class="seg" id="aiSeg"></div>
+      <div class="seg" id="opSeg" style="margin-top:8px"></div>
+      <details class="test" style="margin-top:12px"><summary>테스트 설정 (밸런스 확인용)</summary>
+        <label>마법사 체력 <input id="tHp" type="number" min="100" max="5000" step="50" value="1000"></label>
+        <label>시작 MP <input id="tMp" type="number" min="0" max="10" step="1" value="4"></label>
+        <label>게임 속도 배율 <input id="tSpd" type="number" min="0.5" max="3" step="0.25" value="1"></label>
+      </details>
+    </div>
+    <button class="btn gold" id="start" style="font-size:20px;min-height:60px">결투 시작</button>
+    <p style="margin:0;font-size:12px;color:var(--muted)">랭크 매칭 대신 AI 연습 상대와 붙습니다. 수치는 기획서의 가안과 프로토 가안입니다.</p>
+  </div>
+</section>
+
+<section id="deck" class="screen">
+  <div>
+    <div class="row" style="justify-content:space-between"><h2 class="serif">덱 편성</h2><span class="count" id="deckCount"></span></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="pool"></div>
+  </div>
+  <div id="deckside">
+    <div class="box" style="padding:14px"><h3>기본 카드 8 · 동료 1 · 마법 기물 1</h3><div id="decklist"></div></div>
+    <div class="box" style="padding:14px"><h3>추천 덱</h3><div class="seg" id="presetSeg"></div><button class="btn small" id="randDeck" style="margin-top:8px">무작위로 채우기</button></div>
+    <button class="btn gold" id="deckDone">편성 완료</button>
+  </div>
+</section>
+
+<section id="battle" class="screen">
+  <canvas id="cv" width="1280" height="548"></canvas>
+  <div id="hud-top">
+    <div class="hp" id="hpMe"><i class="lag" id="hpMeLag"></i><i class="me" id="hpMeBar"></i><span id="hpMeTx"></span></div>
+    <div id="timer"><b id="tmV">3:00</b><small id="tmP">초반</small></div>
+    <div class="hp r" id="hpOp"><i class="lag" id="hpOpLag" style="left:auto;right:0"></i><i class="op" id="hpOpBar"></i><span id="hpOpTx"></span></div>
+  </div>
+  <div id="ophand"></div>
+  <div id="hud-bot">
+    <div id="comp"><div class="lumi" id="lumi"></div><div class="face">✦</div><div class="cdv" id="compCd"></div><div class="nm" id="compNm"></div><div class="k">키 5 · 동료</div></div>
+    <div id="mp"><div class="lab" id="mpLab">MP 4 / 10</div><div id="mpcells"></div><div class="k" id="mpSub" style="font-size:12px;color:var(--muted);margin-top:6px"></div></div>
+    <div id="hand"></div>
+    <div id="next"></div>
+    <div id="arti"><div class="orb" id="artiOrb">기물</div><div class="t" id="artiTx"></div></div>
+  </div>
+  <div id="toast"></div>
+  <div id="banner"></div>
+  <div id="focus">화면을 클릭하면 키보드 조작이 다시 켜져요</div>
+</section>
+
+<section id="result" class="screen">
+  <div>
+    <h1 class="serif" id="resTitle">승리</h1>
+    <p class="why" id="resWhy"></p>
+    <table class="st" id="resTable"></table>
+    <div class="rew" id="resRew"></div>
+    <div class="row"><button class="btn gold" id="again">다시 결투</button><button class="btn" id="resDeck">덱 수정</button><button class="btn" id="resLobby">로비</button></div>
+  </div>
+  <div>
+    <h3 style="margin:0 0 4px;color:var(--gold)">내 피해 출처</h3>
+    <div class="bars" id="resBars"></div>
+    <div class="row" style="justify-content:space-between;margin:16px 0 6px"><h3 style="margin:0;color:var(--gold)">판 기록</h3><button class="btn small" id="copyLog">기록 복사</button></div>
+    <div id="log"></div>
+  </div>
+</section>
+
+<div class="ovl" id="match"><div class="card-ovl">
+  <h2 class="serif" id="mTitle">상대를 찾는 중</h2>
+  <div id="mBody"></div>
+</div></div>
+<div class="ovl" id="pause"><div class="card-ovl">
+  <h2 class="serif">일시정지</h2>
+  <p style="color:var(--muted)">AI 연습전이라 시간이 멈춰요.</p>
+  <div class="row" style="justify-content:center"><button class="btn gold" id="resume">계속</button><button class="btn" id="restart">처음부터</button><button class="btn" id="quit">로비로</button></div>
+</div></div>
+
+</div></div>
+
+<script>
+"use strict";
+// ===== 카드 데이터 (기획서 5-1 카드 풀 그대로, 수치는 프로토 가안) =====
+// aim: wiz(마법사 조준) pierce(관통) point(지점) self(자신) around(내 주변) near(가장 가까운 적) copy(직전 주문)
+const CARDS = [
+  // ---- 주문 22 ----
+  {id:'priori', type:'spell', name:'프라이오리 인칸타템', mp:0, aim:'copy', sum:'직전 주문을 같은 MP로 다시 쓴다', proto:'직전에 쓴 내 주문과 같은 효과, 비용 = 그 주문 MP'},
+  {id:'expulso', type:'spell', name:'엑스펄소', mp:2, aim:'wiz', sum:'닿은 곳에서 폭발, 밀쳐냄', proto:'반경 70 폭발 피해 40, 넉백'},
+  {id:'aurora', type:'spell', name:'리커버리 오로라', mp:2, aim:'self', maple:true, sum:'5초 회복 오로라, MP 회복 +30%', proto:'반경 80, 초당 12 회복(최대 60). 적 소환물이 들어오면 사라짐'},
+  {id:'incarcerous', type:'spell', name:'인카서러스', mp:2, aim:'point', sum:'주변 적을 끌어모아 속박', proto:'0.4초 뒤 반경 110 적을 한 점으로, 피해 20, 속박 1.5초'},
+  {id:'fountain', type:'spell', name:'홀리 파운틴', mp:3, aim:'self', maple:true, sum:'샘 설치, ↑로 회복 (내구도 3)', proto:'↑ 1번에 회복 70. 적 공격에 맞아도 내구도 -1'},
+  {id:'stupefy', type:'spell', name:'스튜페파이', mp:3, aim:'wiz', sum:'피해·밀침, 부딪히면 둘 다 기절', proto:'피해 55, 넉백. 밀려나다 다른 유닛과 닿으면 둘 다 기절 1초'},
+  {id:'styx', type:'spell', name:'솔 헤카테 : 스틱스', mp:3, aim:'wiz', maple:true, sum:'속박, 풀릴 때 폭발', proto:'속박 1.5초, 풀릴 때 반경 60 피해 60'},
+  {id:'expelliarmus', type:'spell', name:'엑스펠리아르무스', mp:3, aim:'wiz', sum:'무장 해제, 마법사면 핸드 2장 잃음', proto:'피해 40, 무장 해제 1초. 마법사가 맞으면 핸드 2장이 덱 뒤로'},
+  {id:'patronum', type:'spell', name:'익스펙토 패트로눔', mp:3, aim:'pierce', sum:'관통, 맞힐수록 약해짐', proto:'피해 75, 관통마다 -10% (최소 50%)'},
+  {id:'mist', type:'spell', name:'포이즌 미스트', mp:3, aim:'point', maple:true, sum:'독안개: 감속 + 지속 피해', proto:'반경 85, 4초. 안에 있으면 감속, 0.5초마다 피해 8'},
+  {id:'protego', type:'spell', name:'프로테고', mp:4, aim:'self', sum:'다음 피해 1번을 0으로', proto:'방어막 8초 유지, 피해 1회 막음'},
+  {id:'ventus', type:'spell', name:'벤투스', mp:4, aim:'pierce', sum:'바람 관통, 밀어냄', proto:'관통 피해 70, 넉백'},
+  {id:'sectum', type:'spell', name:'섹툼셈프라', mp:4, aim:'wiz', sum:'베고 근처 적에게 3번 튐', proto:'피해 65, 220 안의 다른 적에게 3번 튐(각 40)'},
+  {id:'flamesweep', type:'spell', name:'플레임 스윕', mp:4, aim:'around', maple:true, fire:true, chan:true, sum:'앞쪽 원뿔 화염 3초', proto:'앞 230, 0.5초마다 피해 28 (최대 168). 줄 타면 끊김'},
+  {id:'accio', type:'spell', name:'아씨오', mp:3, aim:'wiz', sum:'끌어오고 속박', proto:'피해 60, 중앙선 쪽으로 끌어옴, 속박 1초'},
+  {id:'frozenorb', type:'spell', name:'프로즌 오브', mp:5, aim:'pierce', maple:true, sum:'관통·감속, 감속된 적은 동결', proto:'느린 구체, 피해 90, 감속 2초. 이미 감속이면 동결 1초'},
+  {id:'thunder', type:'spell', name:'썬더 스피어', mp:5, aim:'near', maple:true, chan:true, sum:'5초간 가까운 적에게 전류 10번', proto:'사거리 380, 0.5초마다 피해 20. 줄 타면 끊김'},
+  {id:'confringo', type:'spell', name:'컨프링고', mp:5, aim:'wiz', fire:true, sum:'폭발하는 불꽃', proto:'반경 80 폭발 피해 125 (불)'},
+  {id:'diabolica', type:'spell', name:'프로테고 디아볼리카', mp:5, aim:'around', fire:true, chan:true, sum:'불 고리 → 드래곤 돌진', proto:'고리 4초(반경 95, 0.5초마다 20), 끝나면 드래곤 관통 80'},
+  {id:'crucio', type:'spell', name:'크루시오', mp:5, aim:'wiz', range:290, chan:true, sum:'짧은 사거리, 3초 강한 피해 + 약화', proto:'사거리 290, 3초간 135. 끝까지 맞으면 약화 3초'},
+  {id:'river', type:'spell', name:'분출 : 너울이는 강', mp:5, aim:'point', maple:true, sum:'물 감옥, 1초마다 4번', proto:'반경 85, 1초마다 피해 30 ×4. 마법사 속박 1.5초, 소환물 기절'},
+  {id:'avada', type:'spell', name:'아바다 케다브라', mp:6, aim:'wiz', sum:'맞을수록 커지는 피해 (4번째 즉사)', proto:'최대 체력의 30% → 50% → 70% → 100%. 소환물은 300'},
+  // ---- 소환 14 ----
+  {id:'niffler', type:'summon', name:'니플러', mp:2, move:'등반 · 모든 층', sum:'MP 1 훔쳐 돌아옴 (2회)', proto:'체력 90. 밧줄로 위층까지 쫓아감'},
+  {id:'centaur', type:'summon', name:'켄타우로스', mp:3, move:'지상 · 3층까지', sum:'긴 사거리 원거리 공격, 3층까지 쏨', proto:'체력 60, 사거리 280, 피해 12/1.2초, 두 층 위까지 닿음'},
+  {id:'pixie', type:'summon', name:'콘월 픽시', mp:3, move:'비행 · 모든 층', sum:'가까운 상대에게 날아가 공격', proto:'체력 60, 피해 12/0.6초'},
+  {id:'troll', type:'summon', name:'트롤', mp:5, move:'지상 · 1층', sum:'느리게 다가가 공격', proto:'체력 300, 피해 38/1.5초'},
+  {id:'book', type:'summon', name:'괴물 책', mp:3, move:'지상 · 1층', sum:'빠르게 달려가 첫 적을 밀침', proto:'체력 110, 첫 공격 30 + 넉백, 이후 18/0.8초'},
+  {id:'phoenix', type:'summon', name:'불사조', mp:7, move:'비행 · 내 진영', sum:'희생해 회복, 잿더미에서 부활', proto:'생명력 3(잿더미 1). 내 체력이 150 이상 깎이면 150 회복'},
+  {id:'fluffy', type:'summon', name:'플러피', mp:7, move:'지상 · 2층까지', sum:'앞·위·아래를 동시에 무는 탱커', proto:'체력 500, 피해 34/1.4초. 맞으면 10%로 2초 잠듦'},
+  {id:'mushmom', type:'summon', name:'머쉬맘', mp:5, move:'낙하 · 모든 층', maple:true, sum:'떨어져 범위 피해·기절, 주황버섯 3마리', proto:'피해 80 + 기절 1초, 주황버섯 체력 40'},
+  {id:'zombie', type:'summon', name:'좀비 버섯', mp:4, move:'지상 · 1층', maple:true, sum:'주변 적에게 언데드', proto:'체력 200, 피해 20/1초, 반경 110 언데드'},
+  {id:'angel', type:'summon', name:'가디언 엔젤 슬라임', mp:7, move:'전역 · 상대 진영', maple:true, sum:'상대 진영 매혹, 슬라임 4마리 낙하', proto:'매혹 1초, 2초마다 일반·일반·자폭·매혹 슬라임'},
+  {id:'yeti', type:'summon', name:'예티', mp:4, move:'지상 · 1층', maple:true, sum:'떨어지며 주변 동결, 느리게 전진', proto:'반경 110 동결 1.5초, 체력 250, 피해 23/1.3초'},
+  {id:'bahamut', type:'summon', name:'바하뮤트', mp:7, move:'비행 · 모든 층', maple:true, sum:'날아가 브레스로 범위 피해 (20초)', proto:'체력 260, 2.5초마다 반경 90 브레스 피해 45, 20초 뒤 사라짐'},
+  {id:'ifrit', type:'summon', name:'이프리트', mp:4, move:'비행 · 모든 층', maple:true, fire:true, sum:'날아다니며 불을 뿜음 (불 계열)', proto:'체력 90, 사거리 130, 불 피해 22/1초'},
+  {id:'freezer', type:'summon', name:'프리저', mp:3, move:'비행 · 모든 층', maple:true, sum:'상대 마법사를 쫓아 얼음 깃털로 감속', proto:'체력 70, 사거리 150, 피해 12/1.2초, 맞으면 감속 1.5초'},
+  {id:'hippogriff', type:'summon', name:'히포그리프', mp:5, move:'돌진 · 소환한 층', sum:'같은 높이로 돌진해 넉백', proto:'첫 적 피해 70 + 넉백, 체력 220, 피해 25/1초'},
+  {id:'thestral', type:'summon', name:'세스트랄', mp:4, move:'비행 · 모든 층', sum:'투명 이동, 첫 공격 2배', proto:'체력 50, 피해 25 (첫 공격 50)'},
+  {id:'basilisk', type:'summon', name:'바실리스크', mp:6, move:'지상 · 1층', sum:'시선: 소환물 동결, 마법사 감속', proto:'체력 200, 1.8초마다 직선 520 시선, 피해 30'},
+  // ---- 동료 14 ----
+  {id:'harry', type:'comp', name:'해리 포터', cd:25, pas:'엑스펠리아르무스 MP -1', act:'빗자루: 5초간 내 진영을 자유롭게 난다 (이동 불가 무시, 시전 가능)'},
+  {id:'hermione', type:'comp', name:'헤르미온느 그레인저', cd:75, pas:'주문 4장마다 다음 주문 MP -2', act:'타임 터너: 3초 전 위치·체력으로'},
+  {id:'ron', type:'comp', name:'론 위즐리', cd:45, pas:'내 소환물 체력 +20%', act:'마법사 체스: 내 소환물 5초간 공격 속도 +50%'},
+  {id:'snape', type:'comp', name:'세베루스 스네이프', cd:20, pas:'섹툼셈프라 튕김 +2', act:'레질리먼시: 상대 핸드 5초 보기, 1장(가장 비싼 카드)을 덱 뒤로 + 무장 해제 3초'},
+  {id:'dumbledore', type:'comp', name:'알버스 덤블도어', cd:60, pas:'최대 MP +1', act:'3초간 받는 피해 50% 감소, 맞은 주문 수만큼 MP (최대 3)'},
+  {id:'dobby', type:'comp', name:'도비', cd:15, pas:'속박·기절 시간 -50%', act:'키를 누르는 동안 발판 선택 → 순간이동 + 상태 이상 1개 해제 + 체력 25 회복', pick:true},
+  {id:'draco', type:'comp', name:'드레이코 말포이', cd:45, pas:'내 소환수가 있으면 MP 회복 +10%', act:'서펜소르티아: 뱀 소환 (물린 적 감속)'},
+  {id:'luminous', type:'comp', name:'루미너스', cd:50, maple:true, pas:'주문마다 빛·어둠 게이지가 번갈아 참 (각 3)', act:'이퀄리브리엄: 5초간 카드 2장 MP 0 (게이지 둘 다 차야 사용)'},
+  {id:'hinz', type:'comp', name:'하인즈', cd:25, maple:true, pas:'Shift: 짧은 텔레포트 (8초)', act:'매직 가드: 6초간 받는 피해의 75%를 MP로 막음 (MP 1당 50)'},
+  {id:'oz', type:'comp', name:'오즈', cd:35, maple:true, pas:'불 계열 카드 피해 +30%', act:'오비탈 플레임: 불꽃 3개가 10초간 주위를 돈다 (닿으면 피해 30)'},
+  {id:'whitemage', type:'comp', name:'하얀 마법사', cd:55, maple:true, pas:'상대가 주문을 쓰면 10%로 내 MP +1', act:'상대의 마지막 주문을 복제 (MP 0, 키 6)'},
+  {id:'luna', type:'comp', name:'루나 러브굿', cd:20, pas:'혼란·매혹 시간 -50%', act:'래크스퍼트 안경: 6초간 투명한 적 노출, 상대 핸드 보기, 상대 마법사 6초 약화'},
+  {id:'cedric', type:'comp', name:'세드릭 디고리', cd:60, pas:'MP 5 이상 소환 카드 MP -1', act:'변신술: 가장 가까운 적 소환물을 5초간 내 편 강아지로'},
+  {id:'neville', type:'comp', name:'네빌 롱바텀', cd:60, pas:'체력 30% 이하일 때 받는 피해 -20%', act:'그리핀도르의 검: 앞쪽 근접 일격 180'},
+  // ---- 마법 기물 14 ----
+  {id:'elder', type:'arti', name:'딱총나무 지팡이', sum:'주문 피해 +35%. 엑스펠리아르무스에 맞으면 상대에게 넘어감'},
+  {id:'cloak', type:'arti', name:'투명 망토', sum:'시작 8초, 체력 처음 30% 아래일 때 5초 투명. 투명한 동안 초당 16 회복'},
+  {id:'stone', type:'arti', name:'부활의 돌', sum:'쓰러지면 체력 25%로 부활 (1회)'},
+  {id:'locket', type:'arti', name:'슬리데린의 로켓', sum:'6초마다 상대 핸드 1장 MP +1'},
+  {id:'diadem', type:'arti', name:'래번클로의 보관', sum:'다음 카드 2장 보임. 카드를 쓰면 10초에 한 번 MP 1 돌려받음'},
+  {id:'sword', type:'arti', name:'그리핀도르의 검', sum:'자동 공격 피해 +100%, 맞은 적 1초 약화'},
+  {id:'goblet', type:'arti', name:'후플푸프의 고블릿', sum:'MP 자동 회복 +10%, 회복 효과 +20%'},
+  {id:'grimoire', type:'arti', name:'저주받은 마도서', maple:true, sum:'45초에 한 번, 나를 맞힌 주문을 되돌림 (피해 50%)'},
+  {id:'terror', type:'arti', name:'거대한 공포', maple:true, sum:'30초마다 상대 공포 1중첩 (MP 회복 -5%씩, 최대 -20%)'},
+  {id:'belt', type:'arti', name:'몽환의 벨트', maple:true, sum:'내 소환물이 쓰러지면 나비: 주변 피해 30 + 혼란 0.5초'},
+  {id:'mark', type:'arti', name:'루즈 컨트롤 머신 마크', maple:true, sum:'10초마다 상대를 진영 끝으로 끌어당기고 감속·속박 1.5초, 피해 15'},
+  {id:'eyepatch', type:'arti', name:'마력이 깃든 안대', maple:true, sum:'내 주문에 맞을 때마다 낙인, 3중첩이면 피해 60 + 기절 2초'},
+  {id:'earring', type:'arti', name:'커맨더 포스 이어링', maple:true, sum:'내 소환물 체력 +25%'},
+  {id:'pain', type:'arti', name:'고통의 근원', maple:true, sum:'주는 피해의 9%만큼 체력 회복'},
+];
+const CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));
+const AIM_NAME = {wiz:'마법사 조준', pierce:'관통', point:'지점', self:'자신', around:'내 주변', near:'가장 가까운 적', copy:'직전 주문'};
+
+const PRESETS = [
+  {name:'기본 덱', basics:['avada','stupefy','expelliarmus','centaur','patronum','niffler','book','troll'], comp:'harry', arti:'stone'},
+  {name:'주문 압박', basics:['stupefy','sectum','confringo','expelliarmus','expulso','incarcerous','mist','accio'], comp:'hermione', arti:'cloak'},
+  {name:'소환 물량', basics:['troll','centaur','pixie','mushmom','yeti','zombie','patronum','aurora'], comp:'ron', arti:'earring'},
+  {name:'메이플 혼합', basics:['aurora','frozenorb','zombie','patronum','yeti','mushmom','mist','styx'], comp:'luminous', arti:'grimoire'},
+];
+const HOUSES = [
+  {id:'gryffindor', name:'그리핀도르', c1:'#a4262c', c2:'#e8b84a'},
+  {id:'slytherin', name:'슬리데린', c1:'#1f6b45', c2:'#c9ced6'},
+  {id:'ravenclaw', name:'래번클로', c1:'#1f3f8c', c2:'#c79a55'},
+  {id:'hufflepuff', name:'후플푸프', c1:'#e0b028', c2:'#2b2b2b'},
+];
+
+// ===== 결투 엔진 =====
+const W = 1200, H = 548, CX = 600;
+const FLOOR = 515, MID = 390, TOP = 270;
+const PLATS = [
+  {id:'F', x1:0, x2:1200, y:FLOOR, lvl:1, side:-1},
+  {id:'LM', x1:90, x2:480, y:MID, lvl:2, side:0},
+  {id:'LT', x1:190, x2:470, y:TOP, lvl:3, side:0},
+  {id:'RM', x1:720, x2:1110, y:MID, lvl:2, side:1},
+  {id:'RT', x1:730, x2:1010, y:TOP, lvl:3, side:1},
+];
+const ROPES = [
+  {x:120, top:MID, bot:FLOOR, side:0},
+  {x:450, top:TOP, bot:MID, side:0},
+  {x:1080, top:MID, bot:FLOOR, side:1},
+  {x:750, top:TOP, bot:MID, side:1},
+];
+const G = 1150, JUMP_V = 340, WALK = 175, CLIMB = 125;
+const HARD_CC = ['root','stun','freeze','charm','knock'];
+const ST_NAME = {root:'속박', disarm:'무장 해제', stun:'기절', freeze:'동결', charm:'매혹', knock:'넉백', confuse:'혼란',
+  slow:'감속', undead:'언데드', mpblock:'MP 회복 차단', weaken:'약화', sleep:'잠듦'};
+const CFG = {hp:1000, startMp:4, autoDmg:12, autoRange:260, weaken:0.25};
+
+const lvlOf = y => y > 452 ? 1 : y > 330 ? 2 : 3;
+const sideOf = x => x < CX ? 0 : 1;
+const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - (a.h || 0) / 2) - (b.y - (b.h || 0) / 2));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function platBelow(x, y) { let best = null; for (const p of PLATS) if (x >= p.x1 && x <= p.x2 && p.y >= y - 1 && (!best || p.y < best.y)) best = p; return best || PLATS[0]; }
+function sidePlats(team) { return PLATS.filter(p => p.side === team || p.side === -1); }
+function halfBounds(team) { return team === 0 ? [14, CX - 14] : [CX + 14, W - 14]; }
+function chest(u) { return {x: u.x, y: u.y - (u.h || 20) * 0.55}; }
+
+function newGame(opts) {
+  const g = {t: 0, over: false, result: null, units: [], projs: [], zones: [], fx: [], texts: [], log: [], events: [],
+    input: [blankInput(), blankInput()], players: [], wiz: [], sdIdx: 0, sdNext: 180, phase: 0, nextId: 1,
+    aiLevel: opts.aiLevel || 'normal', paused: false, lastSpell: [null, null]};
+  for (let t = 0; t < 2; t++) {
+    const d = opts.decks[t];
+    const p = {team: t, name: opts.names[t], house: opts.houses[t], basics: d.basics.slice(), comp: d.comp, arti: d.arti,
+      queue: shuffle(d.basics.slice()), hand: [], mp: CFG.startMp, mpMax: d.comp === 'dumbledore' ? 11 : 10,
+      compCd: CARD[d.comp].cd / 2, spellCount: 0, hermioneReady: false, light: 0, dark: 0, lumiFree: 0, lumiT: 0,
+      copyCard: null, lockExtra: {}, fear: 0, diademT: 0, grimoireT: 0, locketT: 12, terrorT: 30, markT: 15,
+      hinzT: 0, revealT: 0, ronT: 0, dumbleT: 0, dumbleMp: 0, guardT: 0, elder: d.arti === 'elder', stoneUsed: false, cloakLow: false,
+      stats: {dmg: 0, bySrc: {}, cards: 0, mpSpent: 0, capTime: 0, heal: 0, summons: 0}};
+    for (let i = 0; i < 4; i++) p.hand.push(p.queue.shift());
+    g.players.push(p);
+    let hp = opts.hp || CFG.hp; if (d.arti === 'locket') hp = Math.round(hp * 1);
+    const w = addUnit(g, {kind: 'wiz', team: t, x: t ? 1000 : 200, y: FLOOR, w: 26, h: 46, hp, maxHp: hp, facing: t ? -1 : 1, atkT: 0, hist: []});
+    if (d.arti === 'cloak') status(g, w, 'invis', 8, true);
+    g.wiz.push(w);
+  }
+  if (opts.startMp != null) g.players.forEach(p => p.mp = opts.startMp);
+  logE(g, '결투 시작');
+  return g;
+}
+function blankInput() { return {left: 0, right: 0, up: 0, down: 0, jump: 0, jumpHeld: 0, aim: null}; }
+function addUnit(g, u) {
+  Object.assign(u, {id: g.nextId++, vx: u.vx || 0, vy: u.vy || 0, st: u.st || {}, ccImm: 0, alive: true, rope: null, ground: null, dropT: 0});
+  g.units.push(u); return u;
+}
+function logE(g, msg) { const s = Math.floor(g.t); g.log.push(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} ${msg}`); }
+function enemyOf(team) { return 1 - team; }
+function visibleTo(g, u, team) { return !(u.st.invis > 0) || g.players[team].revealT > 0; }
+function cardCost(g, team, id, slot) {
+  const p = g.players[team], c = CARD[id]; if (!c) return 99;
+  let m = c.mp;
+  if (id === 'priori') { const l = g.lastSpell[team]; if (!l) return 99; m = CARD[l].mp; }
+  if (slot === 'copy') return 0;
+  if (p.lumiFree > 0) return 0;
+  if (p.comp === 'harry' && id === 'expelliarmus') m -= 1;
+  if (p.comp === 'cedric' && c.type === 'summon' && c.mp >= 5) m -= 1;
+  if (p.comp === 'hermione' && p.hermioneReady && c.type === 'spell') m -= 2;
+  if (p.lockExtra[id]) m += 1;
+  return Math.max(0, m);
+}
+
+// ---------- 상태 이상 ----------
+function status(g, u, type, dur, silent) {
+  if (!u.alive) return false;
+  if (HARD_CC.includes(type) && u.kind === 'wiz' && u.ccImm > 0) return false;
+  if (u.kind === 'inst') return false;
+  const p = u.kind === 'wiz' ? g.players[u.team] : null;
+  if (p) {
+    if (p.comp === 'dobby' && (type === 'root' || type === 'stun')) dur *= 0.5;
+    if (p.comp === 'luna' && (type === 'charm' || type === 'confuse')) dur *= 0.5;
+    if (u.broom > 0 && (type === 'root' || type === 'freeze' || type === 'slow')) return false;
+  }
+  u.st[type] = Math.max(u.st[type] || 0, dur);
+  if (!silent && ST_NAME[type]) floatText(g, u.x, u.y - (u.h || 20) - 18, ST_NAME[type], '#ffd36b');
+  return true;
+}
+const has = (u, s) => u.st[s] > 0;
+const canMove = u => !HARD_CC.some(s => has(u, s)) && !has(u, 'sleep');
+const canAct = u => !['stun','freeze','charm','knock','sleep'].some(s => has(u, s));
+function canCast(g, team) { const w = g.wiz[team]; return w.alive && canAct(w) && !has(w, 'disarm') && !w.rope; }
+
+// ---------- 피해와 회복 ----------
+function damage(g, tgt, amt, src) {
+  if (!tgt.alive || g.over || amt <= 0) return 0;
+  if (src.kind === 'spell') amt *= 1.4; // 주문 피해 +40% (12/19, 이전 +15%)
+  if (src.kind === 'summon' && tgt.kind === 'wiz') amt *= 0.7; // 소환물이 마법사에게 주는 피해 -30%
+  if (tgt.kind === 'inst' || tgt.hitCount) { // 내구도·생명력이 횟수인 대상
+    if (tgt.ghost) return 0;
+    tgt.hp -= 1; floatText(g, tgt.x, tgt.y - (tgt.h || 20) - 8, '-1', '#fff');
+    if (tgt.hp <= 0) kill(g, tgt, src); return 1;
+  }
+  const atkP = src.team != null ? g.players[src.team] : null;
+  if (atkP && src.kind === 'spell') { if (atkP.elder) amt *= 1.35; }
+  if (atkP && src.fire && atkP.comp === 'oz') amt *= 1.3;
+  if (atkP && src.kind === 'auto' && atkP.arti === 'sword') amt *= 2;
+  if (has(tgt, 'weaken')) amt *= 1 + CFG.weaken;
+  if (has(tgt, 'freeze') && src.fire) { amt *= 1.5; tgt.st.freeze = 0; floatText(g, tgt.x, tgt.y - 60, '해동 ×1.5', '#ff9a52'); }
+  const tp = g.players[tgt.team];
+  if (src.kind === 'sudden') {/* 종반 피해는 막을 수 없다 */}
+  else if (tgt.kind === 'wiz') {
+    if (tp.dumbleT > 0) { amt *= 0.5; if (src.kind === 'spell' && tp.dumbleMp < 3) { tp.dumbleMp++; gainMp(g, tgt.team, 1); } }
+    if (tp.comp === 'neville' && tgt.hp <= tgt.maxHp * 0.3) amt *= 0.8;
+    if (tgt.shield > 0) { tgt.shield = 0; floatText(g, tgt.x, tgt.y - 66, '막음!', '#9fd8ff'); fx(g, 'ring', tgt.x, tgt.y - 24, {r: 34, c: '#9fd8ff', t: 0.4}); return 0; }
+    if (tp.guardT > 0) { const toMp = Math.min(tp.mp, (amt * 0.75) / 50); tp.mp -= toMp; amt -= toMp * 50; }
+  } else if (tgt.dr && tgt.dr > 0) amt *= 0.5;
+  if (tgt.kind === 'sum' && tgt.team !== src.team && g.players[tgt.team].dumbleT > 0) amt *= 0.5;
+  amt = Math.round(amt);
+  const before = tgt.hp; tgt.hp -= amt;
+  floatText(g, tgt.x + rnd(-8, 8), tgt.y - (tgt.h || 20) - 10, String(amt), src.kind === 'sudden' ? '#ff6161' : tgt.kind === 'wiz' ? '#ffe9a8' : '#ffffff');
+  if (tgt.kind === 'wiz') { tgt.shake = 0.25; if (src.kind !== 'sudden') g.events.push({e: 'hitWiz', team: tgt.team}); }
+  if (atkP && src.team !== tgt.team) {
+    atkP.stats.dmg += amt; const k = src.card ? CARD[src.card]?.name || src.card : ({auto: '자동 공격', summon: '소환물'}[src.kind] || src.kind);
+    atkP.stats.bySrc[k] = (atkP.stats.bySrc[k] || 0) + amt;
+    if (atkP.arti === 'pain' && src.kind !== 'sudden') heal(g, g.wiz[src.team], amt * 0.09, true);
+  }
+  if (tgt.kind === 'sum' && tgt.def === 'fluffy' && Math.random() < 0.1) status(g, tgt, 'sleep', 2);
+  if (tgt.kind === 'wiz' && tp.arti === 'cloak' && !tp.cloakLow && tgt.hp > 0 && tgt.hp < tgt.maxHp * 0.3 && before >= tgt.maxHp * 0.3) {
+    tp.cloakLow = true; status(g, tgt, 'invis', 5, true); floatText(g, tgt.x, tgt.y - 70, '투명 망토', '#c9b6ff');
+  }
+  if (tgt.hp <= 0) {
+    if (tgt.kind === 'wiz' && tp.arti === 'stone' && !tp.stoneUsed) {
+      tp.stoneUsed = true; tgt.hp = Math.round(tgt.maxHp * 0.25); floatText(g, tgt.x, tgt.y - 80, '부활의 돌!', '#c9b6ff');
+      fx(g, 'ring', tgt.x, tgt.y - 24, {r: 70, c: '#c9b6ff', t: 0.8}); logE(g, `${tp.name} 부활의 돌 발동`);
+    } else if (tgt.kind === 'wiz') tgt.hp = 0;
+    else kill(g, tgt, src);
+  }
+  return amt;
+}
+function heal(g, u, amt, silent) {
+  if (!u.alive) return;
+  const p = g.players[u.team];
+  if (p.arti === 'goblet') amt *= 1.2;
+  if (has(u, 'undead')) { damage(g, u, amt, {kind: 'undead', team: null}); floatText(g, u.x, u.y - 70, '언데드!', '#b6ff8a'); return; }
+  const before = u.hp; u.hp = Math.min(u.maxHp, u.hp + amt);
+  if (u.kind === 'wiz') p.stats.heal += u.hp - before;
+  if (!silent && u.hp > before) floatText(g, u.x, u.y - (u.h || 20) - 12, '+' + Math.round(u.hp - before), '#8dffa8');
+}
+function kill(g, u, src) {
+  if (!u.alive) return;
+  if (u.def === 'phoenix' && !u.ash) { u.ash = true; u.hp = 1; u.ashT = 6; return; }
+  u.alive = false;
+  fx(g, 'puff', u.x, u.y - (u.h || 20) / 2, {c: '#ddd', t: 0.4});
+  if (u.kind === 'sum' && g.players[u.team].arti === 'belt' && !u.noBelt) {
+    fx(g, 'ring', u.x, u.y - 10, {r: 90, c: '#ff9ff3', t: 0.5});
+    for (const e of enemiesNear(g, u.team, u.x, u.y - 10, 90)) { damage(g, e, 30, {team: u.team, kind: 'artifact', card: 'belt'}); status(g, e, 'confuse', 0.5); }
+  }
+}
+function gainMp(g, team, n) { const p = g.players[team]; p.mp = Math.min(p.mpMax, p.mp + n); }
+
+// ---------- 유닛 찾기 ----------
+function enemies(g, team) { return g.units.filter(u => u.alive && u.team !== team && !u.ghost); }
+function enemiesNear(g, team, x, y, r) { return enemies(g, team).filter(u => Math.hypot(u.x - x, (u.y - (u.h || 20) / 2) - y) <= r + (u.w || 20) / 2); }
+function hitRect(u, x, y, r) {
+  const hw = (u.w || 20) / 2, hh = u.h || 20;
+  const nx = clamp(x, u.x - hw, u.x + hw), ny = clamp(y, u.y - hh, u.y);
+  return (nx - x) ** 2 + (ny - y) ** 2 <= r * r;
+}
+
+// ---------- 효과 ----------
+function fx(g, type, x, y, o) { g.fx.push(Object.assign({type, x, y, age: 0, t: 0.5}, o)); }
+function floatText(g, x, y, s, c) { g.texts.push({x, y, s, c, age: 0}); }
+
+// ---------- 투사체 ----------
+function aimPoint(g, caster) {
+  const foe = g.wiz[enemyOf(caster.team)];
+  if (!visibleTo(g, foe, caster.team)) return {x: caster.x + caster.facing * 700, y: caster.y - 26, blind: true};
+  return chest(foe);
+}
+function bolt(g, caster, o) {
+  const s = {x: caster.x + caster.facing * 10, y: caster.y - 28};
+  const tp = o.to || aimPoint(g, caster);
+  const dx = tp.x - s.x, dy = tp.y - s.y, d = Math.hypot(dx, dy) || 1, sp = o.speed || 620;
+  g.projs.push(Object.assign({x: s.x, y: s.y, vx: dx / d * sp, vy: dy / d * sp, team: caster.team, r: o.r || 9, hit: new Set(), age: 0, life: 3, trail: []}, o));
+}
+function stepProjs(g, dt) {
+  for (const p of g.projs) {
+    if (p.dead) continue;
+    p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    p.trail.push([p.x, p.y]); if (p.trail.length > 8) p.trail.shift();
+    if (p.x < -40 || p.x > W + 40 || p.y < -80 || p.y > H + 40 || p.age > p.life) { p.dead = true; continue; }
+    for (const u of g.units) {
+      if (!u.alive || u.team === p.team || u.ghost || p.hit.has(u.id)) continue;
+      if (u.def === 'angelSky') continue;
+      if (u.st.invis > 0 && u.kind === 'sum' && !visibleTo(g, u, p.team)) continue;
+      if (!hitRect(u, p.x, p.y, p.r)) continue;
+      p.hit.add(u.id);
+      if (u.kind === 'wiz' && reflectCheck(g, u, p)) { p.dead = true; break; }
+      p.onHit && p.onHit(g, u, p);
+      if (!p.pierce) { p.dead = true; break; }
+    }
+  }
+  g.projs = g.projs.filter(p => !p.dead);
+}
+function reflectCheck(g, u, p) {
+  const tp = g.players[u.team];
+  if (tp.arti !== 'grimoire' || tp.grimoireT > 0 || !p.card || p.reflected) return false;
+  tp.grimoireT = 45;
+  floatText(g, u.x, u.y - 72, '마도서 반사!', '#d1a6ff');
+  const back = Object.assign({}, p, {team: u.team, vx: -p.vx, vy: -p.vy, hit: new Set(), age: 0, reflected: true, dmgMul: 0.5, trail: []});
+  g.projs.push(back); return true;
+}
+const dm = (p, n) => n * (p.dmgMul || 1);
+function explode(g, team, x, y, r, dmg, src, extra) {
+  fx(g, 'boom', x, y, {r, c: src.fire ? '#ff7b39' : '#b6c8ff', t: 0.45});
+  for (const e of enemiesNear(g, team, x, y, r)) { damage(g, e, dmg, src); extra && extra(e); }
+}
+function knock(g, u, dir, power) {
+  if (u.kind === 'inst' || !u.alive || u.def === 'angelSky') return;
+  if (!status(g, u, 'knock', 0.3, true)) return;
+  u.vx = dir * power; u.knockV = dir * power; if (u.ground) u.vy = -120;
+}
+
+// ---------- 주문 ----------
+function src(team, card, fire) { return {team, kind: 'spell', card, fire: !!fire}; }
+function onWizSpellHit(g, team, u) { // 안대
+  const p = g.players[team];
+  if (u.kind !== 'wiz' || p.arti !== 'eyepatch') return;
+  u.brand = (u.brand || 0) + 1;
+  if (u.brand >= 3) { u.brand = 0; damage(g, u, 60, {team, kind: 'arti', card: 'eyepatch'}); status(g, u, 'stun', 2); floatText(g, u.x, u.y - 80, '낙인 폭발', '#ff8ad8'); }
+}
+const SPELLS = {
+  expulso(g, w) { bolt(g, w, {card: 'expulso', c: '#ffcf6b', onHit(g, u, p) { explode(g, p.team, p.x, p.y, 70, dm(p, 40), src(p.team, 'expulso'), e => { knock(g, e, Math.sign(e.x - p.x) || 1, 260); onWizSpellHit(g, p.team, e); }); }}); },
+  aurora(g, w) { g.zones.push({type: 'aurora', team: w.team, x: w.x, y: w.y, r: 80, t: 5, tick: 0, c: '#8dffb0'}); },
+  incarcerous(g, w) {
+    const tp = aimPoint(g, w); const foe = g.wiz[enemyOf(w.team)];
+    g.zones.push({type: 'incar', team: w.team, x: tp.x, y: tp.blind ? FLOOR : foe.y, r: 110, t: 0.45, c: '#c9a36b', delay: true, card: 'incarcerous'});
+  },
+  fountain(g, w) {
+    const p = platBelow(w.x, w.y);
+    addUnit(g, {kind: 'inst', def: 'fountain', team: w.team, x: w.x, y: p.y, w: 34, h: 26, hp: 3, maxHp: 3, cd: 0});
+  },
+  stupefy(g, w) { bolt(g, w, {card: 'stupefy', c: '#ff5b5b', onHit(g, u, p) { damage(g, u, dm(p, 55), src(p.team, 'stupefy')); onWizSpellHit(g, p.team, u); knock(g, u, Math.sign(p.vx) || 1, 300); u.stupefyCheck = 0.35; u.stupefyTeam = p.team; }}); },
+  styx(g, w) { bolt(g, w, {card: 'styx', c: '#7fe9ff', r: 11, onHit(g, u, p) { damage(g, u, dm(p, 15), src(p.team, 'styx')); onWizSpellHit(g, p.team, u); if (status(g, u, 'root', 1.5)) u.styx = {team: p.team, mul: p.dmgMul || 1}; }}); },
+  expelliarmus(g, w) { bolt(g, w, {card: 'expelliarmus', c: '#ff9b4a', speed: 700, onHit(g, u, p) {
+    damage(g, u, dm(p, 40), src(p.team, 'expelliarmus')); onWizSpellHit(g, p.team, u); status(g, u, 'disarm', 1);
+    if (u.kind === 'wiz') {
+      const tp = g.players[u.team]; discardHand(g, u.team, 2);
+      if (tp.elder) { tp.elder = false; g.players[p.team].elder = true; floatText(g, u.x, u.y - 84, '딱총나무 지팡이를 빼앗김!', '#ffd36b'); logE(g, `딱총나무 지팡이가 ${g.players[p.team].name}에게 넘어감`); }
+    } }}); },
+  patronum(g, w) { bolt(g, w, {card: 'patronum', c: '#e8f4ff', r: 16, pierce: true, speed: 560, n: 0, onHit(g, u, p) { const mul = Math.max(0.5, 1 - 0.1 * p.n++); damage(g, u, dm(p, 75 * mul), src(p.team, 'patronum')); onWizSpellHit(g, p.team, u); }}); },
+  mist(g, w) { const tp = aimPoint(g, w); const foe = g.wiz[enemyOf(w.team)]; g.zones.push({type: 'mist', team: w.team, x: tp.x, y: tp.blind ? FLOOR : foe.y, r: 85, t: 4, tick: 0, c: '#9cff6b', card: 'mist'}); },
+  protego(g, w) { w.shield = 8; fx(g, 'ring', w.x, w.y - 24, {r: 34, c: '#9fd8ff', t: 0.5}); },
+  ventus(g, w) { bolt(g, w, {card: 'ventus', c: '#cfffff', r: 20, pierce: true, speed: 520, onHit(g, u, p) { damage(g, u, dm(p, 70), src(p.team, 'ventus')); onWizSpellHit(g, p.team, u); knock(g, u, Math.sign(p.vx) || 1, 280); }}); },
+  sectum(g, w) {
+    const bounces = 3 + (g.players[w.team].comp === 'snape' ? 2 : 0);
+    bolt(g, w, {card: 'sectum', c: '#ff3d6e', speed: 760, onHit(g, u, p) {
+      damage(g, u, dm(p, 65), src(p.team, 'sectum')); onWizSpellHit(g, p.team, u);
+      const hit = new Set([u.id]); let cur = u;
+      for (let i = 0; i < bounces; i++) {
+        const nx = enemies(g, p.team).filter(e => !hit.has(e.id) && e.kind !== 'inst' && dist(e, cur) < 220 && visibleTo(g, e, p.team)).sort((a, b) => dist(a, cur) - dist(b, cur))[0];
+        if (!nx) break; hit.add(nx.id);
+        fx(g, 'line', cur.x, cur.y - 20, {x2: nx.x, y2: nx.y - 20, c: '#ff3d6e', t: 0.3});
+        damage(g, nx, dm(p, 40), src(p.team, 'sectum')); onWizSpellHit(g, p.team, nx); cur = nx;
+      } }});
+  },
+  flamesweep(g, w) { g.zones.push({type: 'flame', team: w.team, follow: w, r: 230, t: 3, tick: 0, c: '#ff7b39', chan: true, card: 'flamesweep'}); },
+  accio(g, w) { bolt(g, w, {card: 'accio', c: '#ffe36b', onHit(g, u, p) {
+    damage(g, u, dm(p, 60), src(p.team, 'accio')); onWizSpellHit(g, p.team, u);
+    const me = g.wiz[p.team];
+    if (u.kind === 'wiz') { u.x = u.team === 0 ? CX - 16 : CX + 16; u.y = platBelow(u.x, u.y - 2).y; if (u.rope) u.rope = null; }
+    else if (u.kind === 'sum') { u.x = me.x + me.facing * 50; }
+    fx(g, 'line', me.x, me.y - 24, {x2: u.x, y2: u.y - 20, c: '#ffe36b', t: 0.3});
+    status(g, u, 'root', 1); }}); },
+  frozenorb(g, w) { bolt(g, w, {card: 'frozenorb', c: '#9fe7ff', r: 18, pierce: true, speed: 300, life: 5, onHit(g, u, p) {
+    damage(g, u, dm(p, 90), src(p.team, 'frozenorb')); onWizSpellHit(g, p.team, u);
+    if (has(u, 'slow')) status(g, u, 'freeze', 1); else status(g, u, 'slow', 2); }}); },
+  thunder(g, w) { g.zones.push({type: 'thunder', team: w.team, follow: w, r: 380, t: 5, tick: 0.25, c: '#ffe95a', chan: true, card: 'thunder'}); },
+  confringo(g, w) { bolt(g, w, {card: 'confringo', c: '#ff6a2b', r: 12, fire: true, onHit(g, u, p) { explode(g, p.team, p.x, p.y, 80, dm(p, 125), src(p.team, 'confringo', true), e => onWizSpellHit(g, p.team, e)); }}); },
+  diabolica(g, w) { g.zones.push({type: 'diabolica', team: w.team, follow: w, r: 95, t: 4, tick: 0, c: '#5aa8ff', chan: true, card: 'diabolica'}); },
+  crucio(g, w) {
+    const foe = g.wiz[enemyOf(w.team)];
+    // 사이에 적 소환물이 있으면 그 소환물이 맞는다
+    const between = enemies(g, w.team).filter(u => u.kind !== 'wiz' && u.def !== 'angelSky' && Math.abs(u.y - w.y) < 60 && (u.x - w.x) * (foe.x - w.x) > 0 && Math.abs(u.x - w.x) < Math.abs(foe.x - w.x)).sort((a, b) => Math.abs(a.x - w.x) - Math.abs(b.x - w.x))[0];
+    g.zones.push({type: 'crucio', team: w.team, follow: w, target: between || foe, t: 3, tick: 0, c: '#d94bff', chan: true, card: 'crucio'});
+  },
+  river(g, w) {
+    const tp = aimPoint(g, w); const foe = g.wiz[enemyOf(w.team)]; const y = tp.blind ? FLOOR : foe.y;
+    const z = {type: 'river', team: w.team, x: tp.x, y, r: 85, t: 4, tick: 1, c: '#4fb6ff', card: 'river', n: 0};
+    g.zones.push(z);
+    for (const e of enemiesNear(g, w.team, z.x, y - 20, z.r)) { if (e.kind === 'wiz') status(g, e, 'root', 1.5); else if (e.kind === 'sum') status(g, e, 'stun', 1); }
+  },
+  avada(g, w) { bolt(g, w, {card: 'avada', c: '#3dff6e', r: 11, speed: 560, onHit(g, u, p) {
+    if (u.kind === 'wiz') { u.avada = Math.min(4, (u.avada || 0) + 1); const pct = [0.3, 0.5, 0.7, 1][u.avada - 1];
+      floatText(g, u.x, u.y - 90, `아바다 ${u.avada}스택`, '#3dff6e'); logE(g, `아바다 케다브라 ${u.avada}번째 적중`);
+      damage(g, u, dm(p, u.maxHp * pct), src(p.team, 'avada')); onWizSpellHit(g, p.team, u); }
+    else damage(g, u, dm(p, 300), src(p.team, 'avada')); }}); },
+};
+function discardHand(g, team, n) {
+  const p = g.players[team]; const idx = shuffle([0, 1, 2, 3]).slice(0, n);
+  for (const i of idx) { const c = p.hand[i]; p.queue.push(c); p.hand[i] = p.queue.shift(); delete p.lockExtra[c]; }
+  g.events.push({e: 'discard', team});
+}
+
+// ---------- 소환 ----------
+const SUMMON = {
+  niffler: {hp: 90, spd: 150, w: 22, h: 20, move: 'climb', dmg: 0, range: 0, cd: 1},
+  centaur: {hp: 60, spd: 60, w: 26, h: 40, move: 'ground', dmg: 12, range: 280, cd: 1.2, reachUp: 2, ranged: true},
+  pixie: {hp: 60, spd: 140, w: 18, h: 18, move: 'fly', dmg: 12, range: 40, cd: 0.6},
+  troll: {hp: 300, spd: 40, w: 40, h: 56, move: 'ground', dmg: 38, range: 50, cd: 1.5},
+  book: {hp: 110, spd: 160, w: 26, h: 20, move: 'ground', dmg: 18, range: 34, cd: 0.8},
+  phoenix: {hp: 3, spd: 120, w: 26, h: 22, move: 'fly', dmg: 0, range: 0, cd: 1, hitCount: true},
+  fluffy: {hp: 500, spd: 35, w: 56, h: 52, move: 'ground', dmg: 34, range: 70, cd: 1.4, reachBoth: true},
+  orange: {hp: 40, spd: 70, w: 20, h: 20, move: 'ground', dmg: 10, range: 28, cd: 1},
+  zombie: {hp: 200, spd: 45, w: 30, h: 32, move: 'ground', dmg: 20, range: 34, cd: 1},
+  slime: {hp: 60, spd: 60, w: 22, h: 18, move: 'ground', dmg: 12, range: 28, cd: 1},
+  slimeBomb: {hp: 40, spd: 80, w: 22, h: 18, move: 'ground', dmg: 0, range: 34, cd: 1},
+  slimeCharm: {hp: 40, spd: 70, w: 22, h: 18, move: 'ground', dmg: 6, range: 28, cd: 1},
+  yeti: {hp: 250, spd: 35, w: 38, h: 46, move: 'ground', dmg: 23, range: 44, cd: 1.3},
+  hippogriff: {hp: 220, spd: 60, w: 40, h: 34, move: 'ground', dmg: 25, range: 40, cd: 1},
+  thestral: {hp: 50, spd: 120, w: 34, h: 24, move: 'fly', dmg: 25, range: 40, cd: 1.1},
+  basilisk: {hp: 200, spd: 40, w: 54, h: 22, move: 'ground', dmg: 30, range: 0, cd: 1.8},
+  snake: {hp: 80, spd: 80, w: 28, h: 12, move: 'ground', dmg: 14, range: 30, cd: 1},
+  dog: {hp: 1, spd: 110, w: 26, h: 22, move: 'ground', dmg: 15, range: 30, cd: 0.8},
+  bahamut: {hp: 260, spd: 70, w: 52, h: 34, move: 'fly', dmg: 45, range: 150, cd: 2.5},
+  freezer: {hp: 70, spd: 120, w: 26, h: 20, move: 'fly', dmg: 12, range: 150, cd: 1.2},
+  ifrit: {hp: 90, spd: 110, w: 24, h: 30, move: 'fly', dmg: 22, range: 130, cd: 1},
+};
+const SUM_NAME = {orange: '주황버섯', slime: '슬라임', slimeBomb: '자폭 슬라임', slimeCharm: '매혹 슬라임', snake: '뱀', dog: '강아지', angelSky: '엔젤 슬라임'};
+function spawnSummon(g, team, def, x, y, extra) {
+  const s = SUMMON[def], p = g.players[team];
+  let hp = s.hp; if (!s.hitCount) { if (p.comp === 'ron') hp *= 1.2; if (p.arti === 'earring') hp *= 1.25; }
+  hp = Math.round(hp);
+  const u = addUnit(g, Object.assign({kind: 'sum', def, team, x, y, w: s.w, h: s.h, hp, maxHp: hp, facing: team ? -1 : 1, atkT: rnd(0.2, 0.6),
+    hitCount: !!s.hitCount, fly: s.move === 'fly'}, extra || {}));
+  if (u.fly) u.y = Math.min(u.y, y - 30);
+  return u;
+}
+function castSummon(g, team, id, tgt) {
+  const w = g.wiz[team]; const p = g.players[team];
+  tgt = tgt || {x: w.x, y: platBelow(w.x, w.y - 2).y};
+  const [lo, hi] = halfBounds(team); tgt.x = clamp(tgt.x, lo, hi);
+  p.stats.summons++;
+  const foe = g.wiz[enemyOf(team)];
+  switch (id) {
+    case 'niffler': spawnSummon(g, team, 'niffler', tgt.x, tgt.y, {steals: 0, carrying: false}); break;
+    case 'centaur': case 'troll': case 'book': case 'fluffy': case 'zombie': case 'basilisk': spawnSummon(g, team, id, tgt.x, tgt.y); break;
+    case 'ifrit': case 'freezer': spawnSummon(g, team, id, tgt.x, tgt.y - 30); break;
+    case 'bahamut': spawnSummon(g, team, 'bahamut', tgt.x, tgt.y - 60, {life: 20}); break;
+    case 'pixie': case 'thestral': { const u = spawnSummon(g, team, id, tgt.x, tgt.y - 30); if (id === 'thestral') { u.st.invis = 999; u.firstHit = true; } break; }
+    case 'phoenix': spawnSummon(g, team, 'phoenix', w.x, w.y - 90, {ash: false}); break;
+    case 'mushmom': {
+      const cands = enemies(g, team).filter(e => e.kind !== 'inst' && e.def !== 'angelSky' && visibleTo(g, e, team));
+      const t = cands.sort((a, b) => dist(a, w) - dist(b, w))[0] || foe;
+      const py = platBelow(t.x, t.y - 2).y;
+      g.zones.push({type: 'mushmom', team, x: t.x, y: py, r: 90, t: 0.7, c: '#ff9b4a', card: 'mushmom'}); break;
+    }
+    case 'angel': {
+      const sky = addUnit(g, {kind: 'sum', def: 'angelSky', team, x: team ? 900 : 300, y: 120, w: 50, h: 40, hp: 1, maxHp: 1, ghost: true, fly: true, life: 9, drops: 0, dropT: 2});
+      sky.ghost = true;
+      for (const e of enemies(g, team)) if (sideOf(e.x) !== team && e.kind !== 'inst') status(g, e, 'charm', 1);
+      fx(g, 'flash', 0, 0, {c: '#ffd1f2', t: 0.4}); break;
+    }
+    case 'yeti': {
+      spawnSummon(g, team, 'yeti', tgt.x, tgt.y, {vy: 300, y: tgt.y - 120, slam: true}); break;
+    }
+    case 'hippogriff': {
+      const u = spawnSummon(g, team, 'hippogriff', tgt.x, tgt.y);
+      const lv = lvlOf(tgt.y); const ends = team === 0 ? {1: W - 30, 2: 1100, 3: 1000} : {1: 30, 2: 100, 3: 200};
+      u.dash = {end: ends[lv]}; u.fly = true; break;
+    }
+  }
+  logE(g, `${p.name}: ${CARD[id].name} 소환`);
+}
+
+// ---------- 카드 사용 ----------
+function useCard(g, team, slot, tgt) {
+  const p = g.players[team], w = g.wiz[team];
+  if (g.over || !w.alive) return {ok: false};
+  const id = slot === 'copy' ? p.copyCard : p.hand[slot];
+  if (!id) return {ok: false};
+  if (!canCast(g, team)) return {ok: false, why: w.rope ? '줄 위에서는 시전 불가' : has(w, 'disarm') ? '무장 해제' : '행동 불가'};
+  let realId = id;
+  if (id === 'priori') { realId = g.lastSpell[team]; if (!realId) return {ok: false, why: '직전 주문 없음'}; }
+  const cost = cardCost(g, team, id, slot);
+  if (cost > p.mp + 1e-6) return {ok: false, why: 'MP 부족'};
+  const c = CARD[realId];
+  if (c.range) { const foe = g.wiz[enemyOf(team)]; if (Math.abs(foe.x - w.x) > c.range || Math.abs(foe.y - w.y) > 140) return {ok: false, why: '사거리 밖'}; }
+  // 비용 지불
+  p.mp -= cost; p.stats.mpSpent += cost; p.stats.cards++;
+  if (p.lumiFree > 0) p.lumiFree--;
+  if (c.type === 'spell') {
+    if (p.comp === 'hermione') { if (p.hermioneReady && CARD[id].mp > 0) p.hermioneReady = false; p.spellCount++; if (p.spellCount % 4 === 0) p.hermioneReady = true; }
+    if (p.comp === 'luminous') { if ((p.light + p.dark) % 2 === 0) p.light = Math.min(3, p.light + 1); else p.dark = Math.min(3, p.dark + 1); }
+    const op = g.players[enemyOf(team)];
+    if (op.comp === 'whitemage' && Math.random() < 0.1) { gainMp(g, op.team, 1); floatText(g, g.wiz[op.team].x, g.wiz[op.team].y - 70, '+1 MP', '#8ec5ff'); }
+    op.lastEnemySpell = realId;
+    SPELLS[realId](g, w);
+    g.lastSpell[team] = realId;
+    w.castFx = 0.25; w.castC = '#ffd36b';
+  } else castSummon(g, team, realId, tgt);
+  if (p.arti === 'diadem' && p.diademT <= 0) { p.diademT = 10; gainMp(g, team, 1); }
+  if (slot === 'copy') p.copyCard = null;
+  else { p.hand[slot] = p.queue.shift(); p.queue.push(id); delete p.lockExtra[id]; }
+  logE(g, `${p.name}: ${CARD[id].name}${id === 'priori' ? '(' + c.name + ')' : ''} (${cost}MP)`);
+  g.events.push({e: 'card', team, id});
+  return {ok: true};
+}
+
+// ---------- 동료 ----------
+function useComp(g, team, tgt) {
+  const p = g.players[team], w = g.wiz[team], id = p.comp;
+  if (g.over || !w.alive || p.compCd > 0) return {ok: false, why: '쿨타임'};
+  if (id === 'luminous' && !(p.light >= 3 && p.dark >= 3)) return {ok: false, why: '게이지 부족'};
+  if (id !== 'harry' && id !== 'dobby' && !canAct(w)) return {ok: false, why: '행동 불가'};
+  const foe = g.wiz[enemyOf(team)], op = g.players[enemyOf(team)];
+  switch (id) {
+    case 'harry': w.broom = 5; w.rope = null; w.ground = null; w.vy = 0; break;
+    case 'hermione': { const h = w.hist.find(s => g.t - s.t >= 3) || w.hist[0]; if (h) { w.x = h.x; w.y = h.y; w.hp = Math.max(w.hp, h.hp); w.rope = null; w.vy = 0; } fx(g, 'ring', w.x, w.y - 24, {r: 50, c: '#ffd36b', t: 0.6}); break; }
+    case 'ron': p.ronT = 5; break;
+    case 'snape': { p.revealHandT = 5; const best = [0, 1, 2, 3].sort((a, b) => cardCost(g, op.team, op.hand[b], b) - cardCost(g, op.team, op.hand[a], a))[0]; const c = op.hand[best]; op.queue.push(c); op.hand[best] = op.queue.shift(); floatText(g, foe.x, foe.y - 80, `${CARD[c].name} → 덱 뒤로`, '#b2a6ff'); status(g, foe, 'disarm', 3); break; }
+    case 'dumbledore': p.dumbleT = 3; p.dumbleMp = 0; break;
+    case 'dobby': { const t = tgt || {x: w.x, y: w.y}; const [lo, hi] = halfBounds(team); w.x = clamp(t.x, lo, hi); w.y = t.y; w.vy = 0; w.rope = null; const s = HARD_CC.concat(['slow','disarm','confuse','undead','weaken']).find(s => has(w, s)); if (s) w.st[s] = 0; heal(g, w, 25); fx(g, 'puff', w.x, w.y - 20, {c: '#fff', t: 0.4}); break; }
+    case 'draco': spawnSummon(g, team, 'snake', w.x + w.facing * 20, platBelow(w.x, w.y - 2).y); break;
+    case 'luminous': p.lumiFree = 2; p.lumiT = 5; p.light = 0; p.dark = 0; break;
+    case 'hinz': p.guardT = 6; break;
+    case 'oz': w.orbit = 10; w.orbitHit = {}; break;
+    case 'whitemage': { if (!p.lastEnemySpell) return {ok: false, why: '복제할 주문 없음'}; p.copyCard = p.lastEnemySpell; break; }
+    case 'luna': p.revealT = 6; p.revealHandT = 6; status(g, g.wiz[1 - team], 'weaken', 6, true); break;
+    case 'cedric': {
+      const t = enemies(g, team).filter(u => u.kind === 'sum' && u.def !== 'angelSky' && !u.dogT).sort((a, b) => dist(a, w) - dist(b, w))[0];
+      if (!t) return {ok: false, why: '바꿀 소환물 없음'};
+      t.dogT = 5; t.origTeam = t.team; t.team = team; t.origDef = t.def; t.def = 'dog'; t.facing = team ? -1 : 1; break;
+    }
+    case 'neville': {
+      fx(g, 'slash', w.x + w.facing * 50, w.y - 26, {c: '#ffd36b', t: 0.3, dir: w.facing});
+      for (const e of enemies(g, team)) if (e.def !== 'angelSky' && (e.x - w.x) * w.facing > -10 && Math.abs(e.x - w.x) < 110 && Math.abs(e.y - w.y) < 60) damage(g, e, 180, {team, kind: 'comp', card: 'neville'});
+      break;
+    }
+  }
+  p.compCd = CARD[id].cd;
+  logE(g, `${p.name}: 동료 ${CARD[id].name} 액티브`);
+  g.events.push({e: 'comp', team});
+  return {ok: true};
+}
+function hinzTeleport(g, team, dir, vert) {
+  const p = g.players[team], w = g.wiz[team];
+  if (p.comp !== 'hinz' || p.hinzT > 0 || !canMove(w) || w.rope) return;
+  p.hinzT = 8; const [lo, hi] = halfBounds(team);
+  fx(g, 'puff', w.x, w.y - 20, {c: '#a6d1ff', t: 0.3});
+  if (vert) { const above = sidePlats(team).filter(q => vert < 0 ? q.y < w.y - 5 : q.y > w.y + 5).sort((a, b) => Math.abs(a.y - w.y) - Math.abs(b.y - w.y))[0];
+    if (above) { w.y = above.y; w.x = clamp(w.x, Math.max(lo, above.x1), Math.min(hi, above.x2)); w.vy = 0; } }
+  else { w.x = clamp(w.x + dir * 150, lo, hi); }
+}
+
+// ---------- 메인 루프 ----------
+function step(g, dt) {
+  if (g.over || g.paused) return;
+  g.t += dt;
+  const prevHp = g.wiz.map(w => w.hp);
+  // 페이즈
+  g.phase = g.t < 90 ? 0 : g.t < 180 ? 1 : 2;
+  if (g.phase === 2 && g.t >= g.sdNext) {
+    g.sdIdx++; g.sdNext += 5; const pct = 0.02 * g.sdIdx;
+    for (const w of g.wiz) damage(g, w, w.maxHp * pct, {kind: 'sudden', team: null});
+    fx(g, 'flash', 0, 0, {c: '#ff4a4a', t: 0.3});
+  }
+  for (let t = 0; t < 2; t++) stepPlayer(g, t, dt);
+  for (const u of g.units) if (u.alive) stepStatus(g, u, dt);
+  for (let t = 0; t < 2; t++) stepWizard(g, g.wiz[t], g.input[t], dt);
+  for (const u of g.units) if (u.alive && u.kind === 'sum') stepSummon(g, u, dt);
+  for (const u of g.units) if (u.alive && u.kind === 'inst') stepInst(g, u, dt);
+  stepProjs(g, dt);
+  stepZones(g, dt);
+  g.units = g.units.filter(u => u.alive || u.kind === 'wiz');
+  for (const f of g.fx) f.age += dt; g.fx = g.fx.filter(f => f.age < f.t);
+  for (const s of g.texts) { s.age += dt; s.y -= 28 * dt; } g.texts = g.texts.filter(s => s.age < 1.1);
+  // 승패
+  const dead = g.wiz.map(w => w.hp <= 0);
+  if (dead[0] || dead[1]) {
+    let winner;
+    if (dead[0] && dead[1]) winner = prevHp[0] === prevHp[1] ? -1 : prevHp[0] > prevHp[1] ? 0 : 1;
+    else winner = dead[0] ? 1 : 0;
+    endGame(g, winner);
+  }
+}
+function endGame(g, winner) {
+  g.over = true; g.result = {winner, time: g.t};
+  logE(g, winner < 0 ? '무승부' : `${g.players[winner].name} 승리`);
+}
+function stepPlayer(g, t, dt) {
+  const p = g.players[t], w = g.wiz[t];
+  let rate = g.phase === 0 ? 0.5 : 1;
+  if (p.arti === 'goblet') rate *= 1.1;
+  if (p.comp === 'draco' && g.units.some(u => u.alive && u.kind === 'sum' && u.team === t && u.def !== 'angelSky')) rate *= 1.1;
+  if (g.zones.some(z => z.type === 'aurora' && z.team === t && Math.hypot(w.x - z.x, w.y - z.y) < z.r + 10)) rate *= 1.3;
+  rate *= 1 - 0.05 * p.fear;
+  if (has(w, 'mpblock')) rate = 0;
+  if (p.mp >= p.mpMax) p.stats.capTime += dt;
+  p.mp = Math.min(p.mpMax, p.mp + rate * dt);
+  p.compCd = Math.max(0, p.compCd - dt);
+  for (const k of ['diademT', 'grimoireT', 'hinzT', 'revealT', 'revealHandT', 'ronT', 'dumbleT', 'guardT', 'lumiT']) if (p[k] > 0) p[k] -= dt;
+  if (p.lumiT <= 0) p.lumiFree = 0;
+  if (p.arti === 'locket' && (p.locketT -= dt) <= 0) { p.locketT = 6; const op = g.players[1 - t]; const c = pick(op.hand); op.lockExtra[c] = 1; floatText(g, g.wiz[1 - t].x, g.wiz[1 - t].y - 80, '로켓: ' + CARD[c].name + ' +1', '#7fd18a'); }
+  if (p.arti === 'terror' && (p.terrorT -= dt) <= 0) { p.terrorT = 30; const op = g.players[1 - t]; op.fear = Math.min(4, op.fear + 1); floatText(g, g.wiz[1 - t].x, g.wiz[1 - t].y - 80, `공포 ${op.fear}`, '#b28aff'); }
+  if (p.arti === 'mark' && (p.markT -= dt) <= 0) {
+    p.markT = 10; const f = g.wiz[1 - t]; if (f.alive) { f.rope = null; f.x = f.team === 0 ? 20 : W - 20; f.y = platBelow(f.x, f.y - 2).y; status(g, f, 'slow', 2); status(g, f, 'root', 1.5); damage(g, f, 15, {team: t, kind: 'arti', card: 'mark'}); fx(g, 'ring', f.x, f.y - 24, {r: 50, c: '#b28aff', t: 0.6}); }
+  }
+  if (p.arti === 'cloak' && has(w, 'invis')) w.hp = Math.min(w.maxHp, w.hp + 16 * dt);
+  if (w.shield > 0) w.shield -= dt;
+}
+function stepStatus(g, u, dt) {
+  for (const k in u.st) {
+    if (u.st[k] <= 0) continue;
+    u.st[k] -= dt;
+    if (u.st[k] <= 0) {
+      u.st[k] = 0;
+      if (HARD_CC.includes(k) && !HARD_CC.some(s => has(u, s))) u.ccImm = 1;
+      if (k === 'root' && u.styx) { const s = u.styx; u.styx = null; explode(g, s.team, u.x, u.y - 20, 60, 60 * s.mul, src(s.team, 'styx')); }
+      if (k === 'knock') { u.knockV = 0; if (u.kind === 'wiz') u.vx = 0; }
+    }
+  }
+  if (u.ccImm > 0) u.ccImm -= dt;
+  if (u.dogT > 0) { u.dogT -= dt; if (u.dogT <= 0) { u.team = u.origTeam; u.def = u.origDef; u.facing = u.team ? -1 : 1; } }
+  if (u.stupefyCheck > 0) {
+    u.stupefyCheck -= dt;
+    const other = g.units.find(o => o !== u && o.alive && o.kind !== 'inst' && o.def !== 'angelSky' && !o.ghost && Math.abs(o.x - u.x) < ((o.w || 20) + (u.w || 20)) / 2 && Math.abs(o.y - u.y) < 30);
+    if (other) { u.stupefyCheck = 0; status(g, u, 'stun', 1); status(g, other, 'stun', 1); floatText(g, (u.x + other.x) / 2, u.y - 70, '충돌!', '#ff8a8a'); }
+  }
+}
+function stepWizard(g, w, inp, dt) {
+  if (!w.alive) return;
+  const p = g.players[w.team];
+  if (w.castFx > 0) w.castFx -= dt; if (w.shake > 0) w.shake -= dt;
+  w.hist.push({t: g.t, x: w.x, y: w.y, hp: w.hp}); while (w.hist.length && g.t - w.hist[0].t > 3.3) w.hist.shift();
+  // 자동 공격
+  w.atkT -= dt;
+  if (w.atkT <= 0 && canAct(w) && !w.rope) {
+    const tg = enemies(g, w.team).filter(e => e.def !== 'angelSky' && visibleTo(g, e, w.team) && dist(e, w) <= CFG.autoRange + (e.w || 20) / 2)
+      .sort((a, b) => dist(a, w) - dist(b, w))[0];
+    if (tg) { w.atkT = 1; damage(g, tg, CFG.autoDmg, {team: w.team, kind: 'auto'}); if (p.arti === 'sword') status(g, tg, 'weaken', 1, true);
+      fx(g, 'line', w.x, w.y - 26, {x2: tg.x, y2: tg.y - (tg.h || 20) / 2, c: '#fff2b0', t: 0.15}); }
+  }
+  // 오즈 불꽃
+  if (w.orbit > 0) { w.orbit -= dt; for (let i = 0; i < 3; i++) { const a = g.t * 4 + i * 2.094; const ox = w.x + Math.cos(a) * 70, oy = w.y - 24 + Math.sin(a) * 50;
+    for (const e of enemiesNear(g, w.team, ox, oy, 18)) { const k = e.id + ':' + i; if ((w.orbitHit[k] || 0) <= g.t) { w.orbitHit[k] = g.t + 0.5; damage(g, e, 30, {team: w.team, kind: 'comp', card: 'oz', fire: true}); } } } }
+  const [lo, hi] = halfBounds(w.team);
+  // 빗자루
+  if (w.broom > 0) {
+    w.broom -= dt; const sp = 230;
+    let dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), dy = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
+    if (has(w, 'confuse')) { dx = -dx; dy = -dy; }
+    if (has(w, 'stun') || has(w, 'charm') || has(w, 'knock')) { dx = 0; dy = 0; }
+    w.x = clamp(w.x + dx * sp * dt, lo, hi); w.y = clamp(w.y + dy * sp * dt, TOP - 110, FLOOR);
+    if (dx) w.facing = dx; w.vy = 0; w.ground = null;
+    if (w.broom <= 0) { w.broom = 0; const pb = PLATS.find(q => Math.abs(q.y - w.y) < 2 && w.x >= q.x1 && w.x <= q.x2); if (pb) w.ground = pb; }
+    return;
+  }
+  const slow = has(w, 'slow') ? 0.5 : 1;
+  // 줄
+  if (w.rope) {
+    const r = w.rope;
+    if (!canMove(w)) { if (has(w, 'knock')) w.rope = null; return; }
+    let dy = (inp.down ? 1 : 0) - (inp.up ? 1 : 0); if (has(w, 'confuse')) dy = -dy;
+    w.y += dy * CLIMB * slow * dt;
+    if (w.y <= r.top) { w.y = r.top; w.rope = null; w.ground = platBelow(w.x, r.top); w.vy = 0; }
+    else if (w.y >= r.bot) { w.y = r.bot; w.rope = null; w.ground = platBelow(w.x, r.bot); w.vy = 0; }
+    else if (inp.jump && (inp.left || inp.right)) { w.rope = null; w.vx = (inp.right ? 1 : -1) * WALK; w.vy = -220; w.facing = Math.sign(w.vx); }
+    inp.jump = 0; return;
+  }
+  let dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+  if (has(w, 'confuse')) dir = -dir;
+  if (has(w, 'charm')) { if (!w.charmDir || Math.random() < dt * 2) w.charmDir = pick([-1, 1]); dir = w.charmDir; }
+  const mobile = canMove(w) || (has(w, 'charm') && !has(w, 'stun') && !has(w, 'freeze') && !has(w, 'root'));
+  if (has(w, 'knock')) { w.vx = w.knockV || 0; }
+  else if (mobile && inp.aim == null) {
+    if (w.ground || true) w.vx = dir * WALK * slow;
+    if (dir) w.facing = dir;
+    // 홀리 파운틴
+    const fnt = inp.up && g.units.find(u => u.alive && u.def === 'fountain' && u.team === w.team && Math.abs(u.x - w.x) < 24 && Math.abs(u.y - w.y) < 6);
+    if (fnt && w.ground) { if (fnt.cd <= 0) { fnt.cd = 1; heal(g, w, 70); fnt.hp -= 1; if (fnt.hp <= 0) kill(g, fnt, {}); } }
+    else if (inp.up && !has(w, 'charm')) { const r = ROPES.find(r => r.side === w.team && Math.abs(r.x - w.x) < 16 && w.y > r.top + 2 && w.y <= r.bot + 1); if (r) { grabRope(g, w, r); return; } }
+    if (inp.down && w.ground && !inp.jump) { const r = ROPES.find(r => r.side === w.team && Math.abs(r.x - w.x) < 16 && Math.abs(w.y - r.top) < 2); if (r) { grabRope(g, w, r); w.y += 4; return; } }
+    if (inp.jump && w.ground && !has(w, 'charm')) {
+      if (inp.down && w.ground.lvl > 1) { w.dropPlat = w.ground; w.dropT = 0.3; w.y += 3; w.ground = null; }
+      else { w.vy = -JUMP_V; w.ground = null; }
+    }
+  } else if (!has(w, 'knock')) { w.vx = 0; }
+  inp.jump = 0;
+  physics(w, dt, lo, hi);
+}
+function grabRope(g, w, r) {
+  w.rope = r; w.x = r.x; w.vx = 0; w.vy = 0; w.ground = null;
+  for (const z of g.zones) if (z.chan && z.follow === w) { z.t = 0; floatText(g, w.x, w.y - 70, '지속 마법 취소', '#ffb0b0'); }
+}
+function physics(u, dt, lo, hi) {
+  if (u.dropT > 0) u.dropT -= dt;
+  const oy = u.y; u.vy += G * dt; u.x += u.vx * dt; u.y += u.vy * dt;
+  u.x = clamp(u.x, lo, hi);
+  u.ground = null;
+  if (u.vy >= 0) {
+    for (const p of PLATS) {
+      if (p === u.dropPlat && u.dropT > 0) continue;
+      if (u.x >= p.x1 - 1 && u.x <= p.x2 + 1 && oy <= p.y + 0.5 && u.y >= p.y) { u.y = p.y; u.vy = 0; u.ground = p; break; }
+    }
+  }
+  if (u.y > FLOOR) { u.y = FLOOR; u.vy = 0; u.ground = PLATS[0]; }
+}
+
+// ---------- 소환물 AI ----------
+function sumTargets(g, u) {
+  return enemies(g, u.team).filter(e => e.def !== 'angelSky' && visibleTo(g, e, u.team));
+}
+function canReach(u, e, range) {
+  const s = SUMMON[u.def] || {};
+  const dx = Math.abs(e.x - u.x) - ((e.w || 20) + (u.w || 20)) / 2;
+  if (u.fly || u.dash) return Math.hypot(e.x - u.x, (e.y - (e.h || 20) / 2) - (u.y - (u.h || 20) / 2)) <= range + ((e.w || 20) + (u.w || 20)) / 2;
+  if (dx > range) return false;
+  const lu = lvlOf(u.y), le = lvlOf(e.y);
+  if (lu === le) return Math.abs(e.y - u.y) < 70;
+  if (s.reachUp && le > lu && le - lu <= s.reachUp) return true;
+  if (s.reachBoth && Math.abs(le - lu) === 1) return true;
+  return false;
+}
+function stepSummon(g, u, dt) {
+  const s = SUMMON[u.def], p = g.players[u.team];
+  if (u.def === 'angelSky') return stepAngel(g, u, dt);
+  if (u.def === 'phoenix') return stepPhoenix(g, u, dt);
+  if (u.def === 'niffler') return stepNiffler(g, u, dt);
+  if (u.def === 'bahamut') { u.life -= dt; if (u.life <= 0) { fx(g, 'puff', u.x, u.y - u.h / 2, {c: '#e8e0ff', t: 0.5}); u.alive = false; return; } }
+  const enemySide = u.team === 0 ? 1 : -1;
+  u.atkT -= dt * (p.ronT > 0 ? 1.5 : 1);
+  if (u.def === 'zombie') for (const e of enemiesNear(g, u.team, u.x, u.y - 16, 110)) status(g, e, 'undead', 0.6, true);
+  // 돌진 (히포그리프)
+  if (u.dash) {
+    if (!canMove(u)) { u.dash = null; u.fly = false; return; }
+    u.x += enemySide * 520 * dt; u.facing = enemySide;
+    const hit = enemies(g, u.team).find(e => e.kind !== 'inst' && e.def !== 'angelSky' && Math.abs(e.x - u.x) < ((e.w || 20) + u.w) / 2 && Math.abs((e.y - (e.h || 20) / 2) - (u.y - u.h / 2)) < 40);
+    if (hit) { damage(g, hit, 70, {team: u.team, kind: 'summon', card: 'hippogriff'}); knock(g, hit, enemySide, 320); u.dash = null; u.fly = false; }
+    else if ((enemySide > 0 && u.x >= u.dash.end) || (enemySide < 0 && u.x <= u.dash.end)) { u.x = u.dash.end; u.dash = null; u.fly = false; }
+    if (!u.dash) { u.vy = 0; }
+    return;
+  }
+  if (u.slam) { physics(u, dt, 10, W - 10); if (u.ground) { u.slam = false; fx(g, 'boom', u.x, u.y - 10, {r: 110, c: '#bfefff', t: 0.5});
+    for (const e of enemiesNear(g, u.team, u.x, u.y - 16, 110)) status(g, e, 'freeze', 1.5); } return; }
+  if (!canMove(u) && !has(u, 'charm')) { if (!u.fly) { u.vx = u.knockV && has(u, 'knock') ? u.knockV : 0; physics(u, dt, 10, W - 10); } return; }
+  if (has(u, 'charm')) { u.vx = (u.charmDir = (u.charmDir && Math.random() > dt) ? u.charmDir : pick([-1, 1])) * s.spd; if (!u.fly) physics(u, dt, 10, W - 10); return; }
+  // 바실리스크 시선
+  if (u.def === 'basilisk') {
+    if (u.atkT <= 0) {
+      u.atkT = s.cd; const fy = u.y - 12;
+      const foeDir = u.facing;
+      fx(g, 'beam', u.x, fy, {x2: u.x + foeDir * 520, y2: fy, c: '#c6ff4a', t: 0.35});
+      for (const e of enemies(g, u.team)) { if (e.def === 'angelSky' || e.kind === 'inst') continue; const dx = (e.x - u.x) * foeDir; if (dx > 0 && dx < 520 && Math.abs((e.y - (e.h || 20) / 2) - fy) < 40) {
+        if (e.kind === 'wiz') { status(g, e, 'slow', 2); damage(g, e, 30, {team: u.team, kind: 'summon', card: 'basilisk'}); } else status(g, e, 'freeze', 2); } }
+    }
+    u.vx = enemySide * s.spd * (has(u, 'slow') ? 0.5 : 1); u.facing = enemySide; physics(u, dt, 10, W - 10); return;
+  }
+  let targets = sumTargets(g, u);
+  // 프리저는 보이는 상대 마법사를 먼저 쫓음
+  if (u.def === 'freezer' && !has(u, 'charm')) { const fw = g.wiz[enemyOf(u.team)]; if (fw.alive && visibleTo(g, fw, u.team)) targets = [fw]; }
+  const inRange = targets.filter(e => canReach(u, e, s.range)).sort((a, b) => dist(a, u) - dist(b, u));
+  if (inRange.length && s.dmg >= 0 && u.def !== 'slimeBomb') {
+    const e = inRange[0]; u.facing = Math.sign(e.x - u.x) || u.facing;
+    if (!u.fly) { u.vx = 0; physics(u, dt, 10, W - 10); }
+    if (u.atkT <= 0 && canAct(u)) {
+      u.atkT = s.cd;
+      let d = s.dmg;
+      if (u.def === 'thestral' && u.firstHit) { d *= 2; u.firstHit = false; u.st.invis = 0; }
+      if (u.def === 'book' && !u.bit) { u.bit = true; d = 30; knock(g, e, u.facing, 260); }
+      if (u.def === 'fluffy') { for (const t2 of inRange.slice(0, 3)) damage(g, t2, d, {team: u.team, kind: 'summon', card: 'fluffy'}); }
+      else if (u.def === 'bahamut') { explode(g, u.team, e.x, e.y - (e.h || 20) / 2, 90, d, {team: u.team, kind: 'summon', card: 'bahamut'}); fx(g, 'line', u.x, u.y - u.h / 2, {x2: e.x, y2: e.y - (e.h || 20) / 2, c: '#cdb8ff', t: 0.3}); }
+      else if (u.def === 'freezer') { damage(g, e, d, {team: u.team, kind: 'summon', card: 'freezer'}); status(g, e, 'slow', 1.5); fx(g, 'line', u.x, u.y - u.h / 2, {x2: e.x, y2: e.y - (e.h || 20) / 2, c: '#9fe7ff', t: 0.2}); }
+      else if (u.def === 'ifrit') { damage(g, e, d, {team: u.team, kind: 'summon', card: 'ifrit', fire: true}); fx(g, 'line', u.x, u.y - u.h / 2, {x2: e.x, y2: e.y - (e.h || 20) / 2, c: '#ff7b39', t: 0.2}); }
+      else damage(g, e, d, {team: u.team, kind: 'summon', card: CARD[u.def] ? u.def : null});
+      if (u.def === 'snake') status(g, e, 'slow', 1.5);
+      if (u.def === 'slimeCharm') status(g, e, 'charm', 0.5);
+      if (s.ranged) fx(g, 'arrow', u.x, u.y - 30, {x2: e.x, y2: e.y - (e.h || 20) / 2, c: '#e8d29a', t: 0.25});
+      else fx(g, 'hit', e.x, e.y - (e.h || 20) / 2, {c: '#fff', t: 0.2});
+    }
+    return;
+  }
+  if (u.def === 'slimeBomb') {
+    const e = targets.filter(e => Math.abs(e.x - u.x) < 40 && Math.abs(e.y - u.y) < 50)[0];
+    if (e) { explode(g, u.team, u.x, u.y - 10, 60, 70, {team: u.team, kind: 'summon', card: 'angel'}); u.noBelt = true; kill(g, u, {}); return; }
+  }
+  // 이동
+  if (u.fly) {
+    const tgt = targets.filter(e => e.kind !== 'inst').sort((a, b) => dist(a, u) - dist(b, u))[0];
+    if (tgt) { const dx = tgt.x - u.x, dy = (tgt.y - (tgt.h || 20) / 2) - (u.y - u.h / 2), d = Math.hypot(dx, dy) || 1, sp = s.spd * (has(u, 'slow') ? 0.5 : 1);
+      u.x += dx / d * sp * dt; u.y += dy / d * sp * dt; u.facing = Math.sign(dx) || u.facing; u.y = clamp(u.y, 60, FLOOR); }
+    return;
+  }
+  const sameLvl = targets.filter(e => lvlOf(e.y) === lvlOf(u.y) && Math.abs(e.x - u.x) < 450 && (sideOf(e.x) === sideOf(u.x) || lvlOf(u.y) === 1 || u.def === 'hippogriff'));
+  let dir = enemySide;
+  if (sameLvl.length) { const e = sameLvl.sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))[0]; dir = Math.sign(e.x - u.x) || enemySide; }
+  if (has(u, 'confuse')) dir = -dir;
+  if (u.def === 'hippogriff' && u.ground && u.ground.lvl > 1) { const nx = u.x + dir * 10; if (nx < u.ground.x1 + 4 || nx > u.ground.x2 - 4) dir = 0; }
+  u.vx = dir * s.spd * (has(u, 'slow') ? 0.5 : 1); if (dir) u.facing = dir;
+  physics(u, dt, 10, W - 10);
+}
+function stepAngel(g, u, dt) {
+  u.life -= dt; u.dropT -= dt;
+  const foe = g.wiz[enemyOf(u.team)];
+  const order = ['slime', 'slime', 'slimeBomb', 'slimeCharm'];
+  if (u.drops < 4 && u.dropT <= 0.5 && !u.shadow) { u.shadow = {x: foe.x, y: platBelow(foe.x, foe.y - 2).y}; }
+  if (u.drops < 4 && u.dropT <= 0) {
+    const sh = u.shadow || {x: foe.x, y: foe.y};
+    const def = order[u.drops++];
+    const sl = spawnSummon(g, u.team, def, sh.x, sh.y - 200, {vy: 200});
+    sl.landing = true; u.dropT = 2; u.shadow = null;
+  }
+  if (u.drops >= 4 && u.dropT <= 0) u.alive = false;
+  if (u.life <= 0) u.alive = false;
+}
+function stepPhoenix(g, u, dt) {
+  const w = g.wiz[u.team];
+  if (u.ash) { u.ashT -= dt; u.y = Math.min(FLOOR, u.y + 200 * dt); if (u.ashT <= 0) { u.ash = false; u.hp = 3; fx(g, 'ring', u.x, u.y - 10, {r: 40, c: '#ff9b3d', t: 0.6}); } return; }
+  const tx = clamp(w.x - w.facing * 40, ...halfBounds(u.team)), ty = w.y - 80;
+  u.x += (tx - u.x) * Math.min(1, dt * 2); u.y += (ty - u.y) * Math.min(1, dt * 2);
+  if (w.maxHp - w.hp >= 150 && w.alive) { heal(g, w, 150); fx(g, 'ring', w.x, w.y - 24, {r: 60, c: '#ff9b3d', t: 0.7}); u.ash = true; u.hp = 1; u.ashT = 6; logE(g, '불사조 희생 회복'); }
+}
+function stepNiffler(g, u, dt) {
+  const foe = g.wiz[enemyOf(u.team)], me = g.wiz[u.team];
+  if (!canMove(u)) { u.vx = 0; if (!u.rope) physics(u, dt, 10, W - 10); return; }
+  const sp = SUMMON.niffler.spd * (has(u, 'slow') ? 0.5 : 1);
+  if (u.rope) { const goUp = u.ropeDir < 0; u.y += (goUp ? -1 : 1) * CLIMB * dt;
+    if (goUp && u.y <= u.rope.top) { u.y = u.rope.top; u.rope = null; } else if (!goUp && u.y >= u.rope.bot) { u.y = u.rope.bot; u.rope = null; } return; }
+  let tx;
+  if (u.carrying) { // 집으로
+    tx = u.team === 0 ? 60 : W - 60;
+    if (sideOf(u.x) === u.team && lvlOf(u.y) === 1 && Math.abs(u.x - tx) < 200) { u.carrying = false; gainMp(g, u.team, 1); floatText(g, me.x, me.y - 70, '니플러 +1 MP', '#8ec5ff');
+      if (u.steals >= 2) { u.noBelt = true; u.alive = false; return; } }
+  } else {
+    if (!visibleTo(g, foe, u.team)) tx = foe.x; // 냄새로 쫓아감
+    const lu = lvlOf(u.y), lf = lvlOf(foe.y);
+    if (Math.abs(foe.x - u.x) < 18 && lu === lf && !foe.rope) {
+      if (g.players[foe.team].mp >= 1) { g.players[foe.team].mp -= 1; u.carrying = true; u.steals++; floatText(g, foe.x, foe.y - 70, 'MP -1 (니플러)', '#ffb0b0'); logE(g, '니플러가 MP를 훔침'); return; }
+    }
+    if (lu === lf && (lu === 1 || sideOf(u.x) === sideOf(foe.x))) tx = foe.x;
+    else if (lf > lu) { // 위로: 상대 진영 줄
+      const r = ROPES.find(r => r.side === foe.team && lvlOf(r.bot) === lu && (lu === 1 || sideOf(u.x) === foe.team));
+      if (r) { tx = r.x; if (Math.abs(u.x - r.x) < 6 && u.ground) { u.rope = r; u.ropeDir = -1; u.x = r.x; return; } }
+      else tx = foe.team ? W - 40 : 40;
+    } else { // 아래로: 발판 끝에서 떨어짐
+      const gp = u.ground || platBelow(u.x, u.y); tx = Math.abs(gp.x1 - u.x) < Math.abs(gp.x2 - u.x) ? gp.x1 - 20 : gp.x2 + 20;
+    }
+  }
+  const dir = Math.abs(tx - u.x) < 3 ? 0 : Math.sign(tx - u.x);
+  u.vx = dir * sp; if (dir) u.facing = dir;
+  physics(u, dt, 10, W - 10);
+}
+function stepInst(g, u, dt) { if (u.cd > 0) u.cd -= dt; }
+
+// ---------- 장판 ----------
+function stepZones(g, dt) {
+  for (const z of g.zones) {
+    if (z.follow) { if (!z.follow.alive) z.t = 0; z.x = z.follow.x; z.y = z.follow.y; if (z.chan && (!canAct(z.follow) || z.follow.rope)) z.t = 0; }
+    z.t -= dt; z.age = (z.age || 0) + dt;
+    const S = src(z.team, z.card, z.type === 'flame' || z.type === 'diabolica');
+    switch (z.type) {
+      case 'aurora': {
+        const w = g.wiz[z.team];
+        if ((z.tick -= dt) <= 0) { z.tick = 0.5; if (Math.hypot(w.x - z.x, w.y - z.y) < z.r + 10) heal(g, w, 6, true); }
+        if (enemies(g, z.team).some(e => e.kind === 'sum' && Math.hypot(e.x - z.x, e.y - z.y) < z.r)) { z.t = 0; floatText(g, z.x, z.y - 40, '오로라 사라짐', '#ffb0b0'); }
+        break;
+      }
+      case 'incar':
+        if (z.t <= 0) { fx(g, 'ring', z.x, z.y - 20, {r: z.r, c: z.c, t: 0.4});
+          for (const e of enemiesNear(g, z.team, z.x, z.y - 20, z.r)) { if (e.kind === 'inst') continue;
+            if (e.kind === 'wiz') { const [lo, hi] = halfBounds(e.team); e.x = clamp(z.x, lo, hi); } else e.x = z.x + rnd(-6, 6);
+            damage(g, e, 20, S); onWizSpellHit(g, z.team, e); status(g, e, 'root', 1.5); } }
+        break;
+      case 'mist':
+        for (const e of enemiesNear(g, z.team, z.x, z.y - 20, z.r)) if (e.kind !== 'inst') status(g, e, 'slow', 0.3, true);
+        if ((z.tick -= dt) <= 0) { z.tick = 0.5; for (const e of enemiesNear(g, z.team, z.x, z.y - 20, z.r)) if (e.kind !== 'inst') damage(g, e, 8, S); }
+        break;
+      case 'flame': {
+        const w = z.follow;
+        if ((z.tick -= dt) <= 0) { z.tick = 0.5;
+          for (const e of enemies(g, z.team)) { if (e.def === 'angelSky') continue; const dx = (e.x - w.x) * w.facing, dy = Math.abs((e.y - (e.h || 20) / 2) - (w.y - 24));
+            if (dx > -5 && dx < z.r && dy < 30 + dx * 0.35) damage(g, e, 28, S); } }
+        break;
+      }
+      case 'thunder': {
+        const w = z.follow;
+        if ((z.tick -= dt) <= 0) { z.tick = 0.5;
+          const e = enemies(g, z.team).filter(e => e.def !== 'angelSky' && visibleTo(g, e, z.team) && dist(e, w) < z.r).sort((a, b) => dist(a, w) - dist(b, w))[0];
+          if (e) { damage(g, e, 20, S); onWizSpellHit(g, z.team, e); fx(g, 'zap', w.x + w.facing * 18, w.y - 56, {x2: e.x, y2: e.y - (e.h || 20) / 2, c: '#ffe95a', t: 0.18}); } }
+        break;
+      }
+      case 'diabolica': {
+        if ((z.tick -= dt) <= 0) { z.tick = 0.5; for (const e of enemiesNear(g, z.team, z.x, z.y - 24, z.r)) if (e.def !== 'angelSky') damage(g, e, 20, S); }
+        if (z.t <= 0 && z.follow.alive) bolt(g, z.follow, {card: 'diabolica', c: '#3a8bff', r: 22, pierce: true, speed: 480, fire: true, dragon: true,
+          onHit(g, u, p) { damage(g, u, dm(p, 80), src(p.team, 'diabolica', true)); onWizSpellHit(g, p.team, u); }});
+        break;
+      }
+      case 'crucio': {
+        const w = z.follow, t = z.target;
+        if (!t.alive || (t.kind === 'wiz' && Math.abs(t.x - w.x) > 330)) { z.t = 0; z.broken = true; break; }
+        if ((z.tick -= dt) <= 0) { z.tick = 1 / 3; damage(g, t, 15, S); }
+        if (z.t <= 0 && !z.broken && z.age >= 2.95) { status(g, t, 'weaken', 3); onWizSpellHit(g, z.team, t); }
+        break;
+      }
+      case 'river':
+        if ((z.tick -= dt) <= 0 && z.n < 4) { z.tick = 1; z.n++; fx(g, 'ring', z.x, z.y - 20, {r: z.r, c: '#4fb6ff', t: 0.35});
+          for (const e of enemiesNear(g, z.team, z.x, z.y - 20, z.r)) { if (e.kind === 'inst') continue; damage(g, e, 30, S); if (e.kind === 'sum') status(g, e, 'stun', 1, true); } }
+        break;
+      case 'mushmom':
+        if (z.t <= 0) { explode(g, z.team, z.x, z.y - 20, z.r, 80, {team: z.team, kind: 'summon', card: 'mushmom'}, e => status(g, e, 'stun', 1));
+          for (let i = 0; i < 3; i++) spawnSummon(g, z.team, 'orange', clamp(z.x + (i - 1) * 24, 12, W - 12), z.y - 2); }
+        break;
+    }
+  }
+  g.zones = g.zones.filter(z => z.t > 0);
+}
+
+if (typeof module !== 'undefined') module.exports = {};
+
+// ===== AI 연습 상대 =====
+const AI_LV = {
+  easy: {cast: [2.2, 3.6], dodge: 0.15, react: 0.5, move: [3, 6], name: '쉬움'},
+  normal: {cast: [1.1, 2.1], dodge: 0.45, react: 0.3, move: [2.5, 5], name: '보통'},
+  hard: {cast: [0.5, 1.1], dodge: 0.8, react: 0.15, move: [1.8, 4], name: '어려움'},
+};
+const AOE_CARDS = new Set(['expulso','incarcerous','patronum','mist','ventus','sectum','flamesweep','frozenorb','thunder','confringo','diabolica','river','yeti','mushmom','fluffy','troll','book','basilisk','zombie']);
+function newAI(team, level) { return {team, lv: AI_LV[level] || AI_LV.normal, castT: 2, moveT: 0, goal: null, dodgeT: 0, dodgeDir: 0, compT: 3, hpHist: []}; }
+function incoming(g, w, horizon) {
+  return g.projs.filter(p => p.team !== w.team).some(p => {
+    const c = chest(w); const rx = c.x - p.x, ry = c.y - p.y; const v2 = p.vx * p.vx + p.vy * p.vy;
+    const tt = (rx * p.vx + ry * p.vy) / v2; if (tt < 0 || tt > horizon) return false;
+    const mx = p.x + p.vx * tt - c.x, my = p.y + p.vy * tt - c.y; return Math.hypot(mx, my) < 40;
+  });
+}
+function threatsNear(g, team) { const w = g.wiz[team]; return enemies(g, team).filter(e => e.kind === 'sum' && e.def !== 'angelSky' && visibleTo(g, e, team) && (sideOf(e.x) === team || Math.abs(e.x - w.x) < 260)); }
+function aiStep(g, ai, dt) {
+  const t = ai.team, w = g.wiz[t], p = g.players[t], inp = g.input[t], foe = g.wiz[1 - t];
+  if (!w.alive || g.over) return;
+  inp.left = inp.right = inp.up = inp.down = 0;
+  ai.castT -= dt; ai.moveT -= dt; ai.dodgeT -= dt; ai.compT -= dt;
+  ai.hpHist.push([g.t, w.hp]); while (ai.hpHist.length && g.t - ai.hpHist[0][0] > 3) ai.hpHist.shift();
+  const [lo, hi] = halfBounds(t);
+  // 피하기
+  if (ai.dodgeT <= 0 && incoming(g, w, 0.55) && !w.rope) {
+    ai.dodgeT = ai.lv.react + 0.4;
+    if (Math.random() < ai.lv.dodge) { ai.dodgeDir = w.x - lo < 60 ? 1 : hi - w.x < 60 ? -1 : pick([-1, 1]); ai.dodging = 0.45; if (Math.random() < 0.5) inp.jump = 1; }
+  }
+  // 적 장판 안이면 빠져나가기
+  const inZone = g.zones.find(z => z.team !== t && !z.follow && z.r && Math.hypot(w.x - z.x, (w.y - 20) - (z.y - 20)) < z.r);
+  if (inZone && !ai.dodging) { ai.dodgeDir = w.x < inZone.x ? -1 : 1; if (w.x + ai.dodgeDir * 80 < lo || w.x + ai.dodgeDir * 80 > hi) ai.dodgeDir *= -1; ai.dodging = 0.35; }
+  if (ai.dodging > 0) { ai.dodging -= dt; if (ai.dodgeDir > 0) inp.right = 1; else inp.left = 1; }
+  else navigate(g, ai, w, inp, lo, hi);
+  // 위치 다시 고르기
+  if (ai.moveT <= 0) {
+    ai.moveT = rnd(...ai.lv.move);
+    const threats = threatsNear(g, t).filter(e => lvlOf(e.y) === 1).length;
+    const plats = sidePlats(t);
+    let choice = pick(plats);
+    if (threats >= 2) choice = pick(plats.filter(q => q.lvl > 1));
+    const x1 = Math.max(choice.x1 + 12, lo), x2 = Math.min(choice.x2 - 12, hi);
+    ai.goal = {lvl: choice.lvl, x: rnd(x1, x2)};
+    // 사거리 짧은 카드(크루시오 등)를 들고 MP가 되면 중앙 쪽으로 다가감
+    const p = g.players[t], foe = g.wiz[1 - t];
+    const near = p.hand.map(id => CARD[id]).find(c => c.range && cardCost(g, t, c.id, 0) <= p.mp + 1);
+    if (near && Math.random() < 0.7) { const fp = sidePlats(t).filter(q => q.lvl === lvlOf(foe.y))[0] || PLATS[0]; ai.goal = {lvl: fp.lvl, x: clamp(foe.x + (t ? 1 : -1) * near.range * 0.6, Math.max(lo, fp.x1 + 12), Math.min(hi, fp.x2 - 12))}; }
+  }
+  // 카드
+  if (ai.castT <= 0 && canCast(g, t)) {
+    const choice = chooseCard(g, ai);
+    if (choice) { const r = useCard(g, t, choice.slot, choice.tgt); if (r.ok) ai.castT = rnd(...ai.lv.cast); else ai.castT = 0.4; }
+    else ai.castT = 0.35;
+  }
+  // 동료
+  if (p.compCd <= 0 && ai.compT <= 0) { ai.compT = 1; if (wantComp(g, ai)) useComp(g, t, aiPlace(g, t)); }
+}
+function navigate(g, ai, w, inp, lo, hi) {
+  const goal = ai.goal; if (!goal) return;
+  const L = lvlOf(w.y);
+  if (w.rope) { if (goal.lvl > L || (goal.lvl === L && w.y > w.rope.top + 5 && lvlOf(w.rope.top) === goal.lvl)) inp.up = 1; else inp.down = 1; return; }
+  if (!w.ground) { const dx = goal.x - w.x; if (Math.abs(dx) > 8) { if (dx > 0) inp.right = 1; else inp.left = 1; } return; }
+  if (goal.lvl === L) { const dx = goal.x - w.x; if (Math.abs(dx) > 8) { if (dx > 0) inp.right = 1; else inp.left = 1; } return; }
+  if (goal.lvl > L) {
+    const r = ROPES.find(r => r.side === w.team && lvlOf(r.bot) === L);
+    if (!r) return; const dx = r.x - w.x;
+    if (Math.abs(dx) > 6) { if (dx > 0) inp.right = 1; else inp.left = 1; } else inp.up = 1;
+    return;
+  }
+  // 아래로: 아래 발판이 있는 곳에서 아래 점프
+  inp.down = 1; inp.jump = 1;
+}
+function aiPlace(g, t) {
+  const w = g.wiz[t]; const [lo, hi] = halfBounds(t);
+  const floorX = t === 0 ? rnd(Math.max(lo, w.x - 80), Math.min(hi, w.x + 120)) : rnd(Math.max(lo, w.x - 120), Math.min(hi, w.x + 80));
+  return {x: clamp(floorX, lo, hi), y: Math.random() < 0.7 ? FLOOR : platBelow(w.x, w.y - 2).y};
+}
+function chooseCard(g, ai) {
+  const t = ai.team, p = g.players[t], w = g.wiz[t], foe = g.wiz[1 - t];
+  const threats = threatsNear(g, t).length;
+  const mySums = g.units.filter(u => u.alive && u.kind === 'sum' && u.team === t).length;
+  const inc = incoming(g, w, 0.9);
+  let best = null;
+  for (let i = 0; i < 4; i++) {
+    const id = p.hand[i]; const cost = cardCost(g, t, id, i);
+    if (cost > p.mp) continue;
+    let real = id === 'priori' ? g.lastSpell[t] : id; if (!real) continue;
+    const c = CARD[real]; let s = 2 + cost * 0.8 + Math.random() * 3;
+    if (c.range && (Math.abs(foe.x - w.x) > c.range || Math.abs(foe.y - w.y) > 140)) continue;
+    if (c.type === 'summon') { s += 2.5 - mySums * 0.8; if (threats && ['troll','fluffy','yeti','zombie','book'].includes(real)) s += 2; if (real === 'phoenix' && w.hp > w.maxHp * 0.7) s -= 3; }
+    else {
+      const nearE = r => enemies(g, t).filter(e => e.def !== 'angelSky' && Math.abs(e.x - w.x) < r && Math.abs(e.y - w.y) < 70);
+      if (real === 'flamesweep') { const e = nearE(185)[0]; if (!e) continue; w.facing = Math.sign(e.x - w.x) || w.facing; s += 3; }
+      if (real === 'thunder' && !enemies(g, t).some(e => e.def !== 'angelSky' && dist(e, w) < 370)) continue;
+      if (real === 'diabolica') { if (!nearE(140).length) continue; s += 3; }
+      if (real === 'protego') s = inc && !(w.shield > 0) ? 12 : -5;
+      else if (real === 'aurora' || real === 'fountain') s = (1 - w.hp / w.maxHp) * 10 - 1;
+      else if (real === 'avada') s += (foe.avada || 0) * 2;
+      if (c.aim === 'wiz' && !['crucio'].includes(real)) { const block = enemies(g, t).some(e => e.kind !== 'wiz' && e.def !== 'angelSky' && Math.min(w.x, foe.x) < e.x && e.x < Math.max(w.x, foe.x) && Math.abs(e.y - w.y) < 80); if (block) s -= AOE_CARDS.has(real) ? 0 : 3; }
+      if (!visibleTo(g, foe, t) && ['wiz','point'].includes(c.aim)) s -= 4;
+    }
+    if (threats && AOE_CARDS.has(real)) s += 2.5 * threats;
+    if (s > (best?.s ?? -1e9)) best = {slot: i, s, tgt: aiPlace(g, t)};
+  }
+  if (!best) return null;
+  const full = p.mp >= p.mpMax - 0.6;
+  if (full || best.s > 6 || (threats && best.s > 4)) return best;
+  return Math.random() < 0.25 ? best : null;
+}
+function wantComp(g, ai) {
+  const t = ai.team, p = g.players[t], w = g.wiz[t], foe = g.wiz[1 - t];
+  const lost = ai.hpHist.length ? ai.hpHist[0][1] - w.hp : 0;
+  switch (p.comp) {
+    case 'harry': case 'dumbledore': return incoming(g, w, 0.6) || HARD_CC.some(s => has(w, s));
+    case 'hermione': return lost > 120;
+    case 'ron': return g.units.filter(u => u.alive && u.kind === 'sum' && u.team === t).length >= 2;
+    case 'dobby': return HARD_CC.some(s => has(w, s)) || has(w, 'slow');
+    case 'luminous': return p.light >= 3 && p.dark >= 3 && p.mp >= 3;
+    case 'hinz': return w.hp < w.maxHp * 0.75;
+    case 'oz': return threatsNear(g, t).length > 0;
+    case 'whitemage': return !!p.lastEnemySpell && !p.copyCard;
+    case 'cedric': return enemies(g, t).some(u => u.kind === 'sum' && u.def !== 'angelSky');
+    case 'neville': return enemies(g, t).some(e => Math.abs(e.x - w.x) < 100 && Math.abs(e.y - w.y) < 50 && (e.x - w.x) * w.facing > 0);
+    default: return true;
+  }
+}
+// AI가 복제 카드(하얀 마법사)를 받으면 바로 쓴다
+function aiCopy(g, ai) { const p = g.players[ai.team]; if (p.copyCard && canCast(g, ai.team) && Math.random() < 0.02) useCard(g, ai.team, 'copy'); }
+
+// ===== 그리기 =====
+const OX = 40; // 월드 → 캔버스
+let BG = null;
+function makeBg(houses) {
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 548; const x = c.getContext('2d');
+  if (!x) return null;
+  const sky = x.createLinearGradient(0, 0, 0, 548); sky.addColorStop(0, '#1a2156'); sky.addColorStop(1, '#0d1030');
+  x.fillStyle = sky; x.fillRect(0, 0, 1280, 548);
+  // 진영 색
+  x.fillStyle = 'rgba(79,134,255,.10)'; x.fillRect(0, 0, OX + CX, 548);
+  x.fillStyle = 'rgba(255,90,78,.09)'; x.fillRect(OX + CX, 0, 1280, 548);
+  // 아치 창
+  for (let i = 0; i < 8; i++) {
+    const ax = 70 + i * 160, ay = 40;
+    x.fillStyle = 'rgba(120,140,230,.10)'; x.beginPath(); x.moveTo(ax, ay + 170); x.lineTo(ax, ay + 50); x.arc(ax + 40, ay + 50, 40, Math.PI, 0); x.lineTo(ax + 80, ay + 170); x.closePath(); x.fill();
+    x.strokeStyle = 'rgba(160,170,240,.12)'; x.lineWidth = 2; x.stroke();
+    x.beginPath(); x.moveTo(ax + 40, ay + 12); x.lineTo(ax + 40, ay + 170); x.moveTo(ax, ay + 100); x.lineTo(ax + 80, ay + 100); x.stroke();
+  }
+  // 별
+  for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * .5 + .1})`; x.fillRect(Math.random() * 1280, Math.random() * 240, 1.5, 1.5); }
+  // 깃발
+  const flag = (fx, h) => { x.fillStyle = h.c1; x.beginPath(); x.moveTo(fx, 0); x.lineTo(fx + 70, 0); x.lineTo(fx + 70, 120); x.lineTo(fx + 35, 100); x.lineTo(fx, 120); x.closePath(); x.fill();
+    x.fillStyle = h.c2; x.fillRect(fx + 8, 0, 6, 110); x.fillRect(fx + 56, 0, 6, 110); x.beginPath(); x.arc(fx + 35, 50, 14, 0, 7); x.fill(); };
+  flag(150, houses[0]); flag(420, houses[0]); flag(800, houses[1]); flag(1060, houses[1]);
+  // 바닥 돌
+  x.fillStyle = '#2a2440'; x.fillRect(0, OY(FLOOR) + 12, 1280, 60);
+  return c;
+}
+const OY = y => y; // 세로는 그대로
+function roundRect(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+
+function render(ctx, g, ui) {
+  if (!ctx) return;
+  const x = ctx;
+  x.save();
+  if (BG) x.drawImage(BG, 0, 0); else { x.fillStyle = '#141a3c'; x.fillRect(0, 0, 1280, 548); }
+  // 양초
+  for (let i = 0; i < 14; i++) { const cx = 60 + i * 88, cy = 200 + Math.sin(g.t * 1.2 + i) * 6 + (i % 3) * 18;
+    x.fillStyle = '#efe6c8'; x.fillRect(cx - 3, cy, 6, 16); x.fillStyle = `rgba(255,210,110,${0.6 + Math.sin(g.t * 9 + i) * 0.2})`; x.beginPath(); x.ellipse(cx, cy - 4, 3, 6, 0, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,200,100,.07)'; x.beginPath(); x.arc(cx, cy - 4, 18, 0, 7); x.fill(); }
+  x.translate(OX, 0);
+  // 중앙선
+  x.setLineDash([10, 8]); x.strokeStyle = 'rgba(231,196,109,.55)'; x.lineWidth = 3; x.beginPath(); x.moveTo(CX, 40); x.lineTo(CX, FLOOR); x.stroke(); x.setLineDash([]);
+  // 발판
+  for (const p of PLATS) {
+    const h = p.id === 'F' ? 16 : 12;
+    const gr = x.createLinearGradient(0, p.y, 0, p.y + h); gr.addColorStop(0, '#d8c39a'); gr.addColorStop(1, '#8c7550');
+    x.fillStyle = gr; roundRect(x, p.x1, p.y, p.x2 - p.x1, h, 4); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(p.x1 + 4, p.y + 1, p.x2 - p.x1 - 8, 2);
+  }
+  // 줄
+  for (const r of ROPES) { x.strokeStyle = '#a2845a'; x.lineWidth = 3; x.beginPath(); x.moveTo(r.x, r.top - 4); x.lineTo(r.x, r.bot); x.stroke();
+    x.fillStyle = '#c9a874'; for (let y = r.top + 6; y < r.bot; y += 14) { x.beginPath(); x.arc(r.x, y, 3, 0, 7); x.fill(); } }
+  // 장판(아래)
+  for (const z of g.zones) drawZone(x, g, z);
+  // 유닛
+  const units = g.units.filter(u => u.alive).sort((a, b) => (a.kind === 'wiz') - (b.kind === 'wiz'));
+  for (const u of units) drawUnit(x, g, u);
+  // 투사체
+  for (const p of g.projs) {
+    x.globalCompositeOperation = 'lighter';
+    p.trail.forEach(([tx, ty], i) => { x.fillStyle = p.c; x.globalAlpha = (i + 1) / p.trail.length * 0.35; x.beginPath(); x.arc(tx, ty, p.r * (i + 1) / p.trail.length, 0, 7); x.fill(); });
+    x.globalAlpha = 1; const gl = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.2); gl.addColorStop(0, '#fff'); gl.addColorStop(0.35, p.c); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gl; x.beginPath(); x.arc(p.x, p.y, p.r * 2.2, 0, 7); x.fill();
+    x.globalCompositeOperation = 'source-over';
+    if (p.dragon) { x.font = '700 13px "Noto Sans KR"'; x.fillStyle = '#cfe2ff'; x.textAlign = 'center'; x.fillText('드래곤', p.x, p.y - 26); }
+  }
+  // 효과
+  for (const f of g.fx) drawFx(x, f);
+  // 조준 표시
+  { const me = g.wiz[0]; if (me && me.alive) { x.save(); x.strokeStyle = 'rgba(255,242,176,.16)'; x.lineWidth = 1.5; x.setLineDash([3, 7]); x.beginPath(); x.arc(me.x, me.y - (me.h || 46) / 2, CFG.autoRange, 0, 7); x.stroke(); x.restore(); } }
+  if (ui && ui.aim) drawAim(x, g, ui);
+  // 글자
+  x.textAlign = 'center';
+  for (const s of g.texts) { x.globalAlpha = Math.max(0, 1 - s.age / 1.1); x.font = '700 15px "Noto Sans KR"'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.strokeText(s.s, s.x, s.y); x.fillStyle = s.c; x.fillText(s.s, s.x, s.y); }
+  x.globalAlpha = 1;
+  x.restore();
+  if (g.phase === 2) { const v = x.createRadialGradient(640, 274, 300, 640, 274, 760); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(200,20,20,${0.25 + Math.sin(g.t * 4) * 0.08})`); x.fillStyle = v; x.fillRect(0, 0, 1280, 548); }
+}
+function teamColor(t) { return t === 0 ? '#4f86ff' : '#ff5a4e'; }
+function drawUnit(x, g, u) {
+  const alpha = (u.st.invis > 0) ? (u.team === 0 || g.players[0].revealT > 0 ? 0.4 : 0.07) : 1;
+  x.globalAlpha = alpha;
+  if (u.kind === 'wiz') drawWizard(x, g, u);
+  else if (u.kind === 'inst') drawFountain(x, u);
+  else drawSummon(x, g, u);
+  x.globalAlpha = 1;
+  // 상태 이상 표시
+  if (u.def === 'angelSky' || alpha < 0.1) return;
+  const sts = Object.keys(u.st).filter(k => u.st[k] > 0 && ST_NAME[k] && u.st[k] < 100);
+  if (u.kind === 'wiz' || sts.length) {
+    let y = u.y - (u.h || 20) - (u.kind === 'wiz' ? 40 : 22);
+    x.font = '600 12px "Noto Sans KR"'; x.textAlign = 'center';
+    sts.slice(0, 2).forEach((k, i) => { const s = `${ST_NAME[k]} ${u.st[k].toFixed(1)}`; const w = x.measureText(s).width + 14; const yy = y - i * 20;
+      x.fillStyle = 'rgba(255,255,255,.92)'; roundRect(x, u.x - w / 2, yy - 13, w, 18, 9); x.fill(); x.strokeStyle = '#d8453a'; x.lineWidth = 1.5; x.stroke(); x.fillStyle = '#c0362c'; x.fillText(s, u.x, yy); });
+  }
+}
+function drawWizard(x, g, w) {
+  const p = g.players[w.team], h = HOUSES[p.house];
+  const sx = w.shake > 0 ? Math.sin(g.t * 80) * 3 : 0;
+  x.save(); x.translate(w.x + sx, w.y);
+  if (w.broom > 0) { x.strokeStyle = '#8a5a2b'; x.lineWidth = 5; x.beginPath(); x.moveTo(-26, -6); x.lineTo(24, -10); x.stroke(); x.fillStyle = '#c9a15a'; x.beginPath(); x.moveTo(-26, -6); x.lineTo(-40, -14); x.lineTo(-40, 2); x.fill(); }
+  // 그림자
+  x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.ellipse(0, 2, 16, 4, 0, 0, 7); x.fill();
+  const f = w.rope ? 0 : w.facing;
+  // 로브
+  x.fillStyle = h.c1; x.beginPath(); x.moveTo(-13, 0); x.lineTo(13, 0); x.lineTo(9, -30); x.lineTo(-9, -30); x.closePath(); x.fill();
+  x.fillStyle = h.c2; x.fillRect(-2, -30, 4, 30);
+  // 얼굴
+  x.fillStyle = '#f2d2b0'; x.beginPath(); x.arc(f * 2, -36, 8, 0, 7); x.fill();
+  if (f) { x.fillStyle = '#2a1d12'; x.fillRect(f * 5 - 1, -38, 2, 3); }
+  // 모자
+  x.fillStyle = '#1b1830'; x.beginPath(); x.moveTo(-12, -41); x.lineTo(12, -41); x.lineTo(f * 6, -62); x.closePath(); x.fill();
+  // 지팡이
+  if (!w.rope) { x.strokeStyle = '#6b4a2a'; x.lineWidth = 3; x.beginPath(); x.moveTo(f * 8, -20); x.lineTo(f * 22, -30); x.stroke();
+    if (w.castFx > 0) { x.fillStyle = '#fff7c2'; x.beginPath(); x.arc(f * 23, -31, 6, 0, 7); x.fill(); } }
+  x.restore();
+  // 방어막
+  if (w.shield > 0) { x.strokeStyle = 'rgba(159,216,255,.9)'; x.lineWidth = 2.5; x.beginPath(); x.arc(w.x, w.y - 26, 30, 0, 7); x.stroke(); x.fillStyle = 'rgba(159,216,255,.12)'; x.fill(); }
+  // 오즈 불꽃
+  if (w.orbit > 0) for (let i = 0; i < 3; i++) { const a = g.t * 4 + i * 2.094; x.fillStyle = '#ff8a3d'; x.beginPath(); x.arc(w.x + Math.cos(a) * 70, w.y - 24 + Math.sin(a) * 50, 8, 0, 7); x.fill(); }
+  // 이름표
+  x.font = '700 14px "Noto Sans KR"'; x.textAlign = 'center'; x.fillStyle = teamColor(w.team); x.fillText(w.team === 0 ? '나' : '상대', w.x, w.y - 70);
+  if (w.avada) { x.font = '600 11px "Noto Sans KR"'; x.fillStyle = '#3dff6e'; x.fillText('아바다 ' + w.avada, w.x, w.y - 84); }
+  if (w.brand) { x.font = '600 11px "Noto Sans KR"'; x.fillStyle = '#ff8ad8'; x.fillText('낙인 ' + w.brand, w.x, w.y + 16); }
+}
+function drawFountain(x, u) {
+  x.fillStyle = '#8fd3ff'; x.beginPath(); x.ellipse(u.x, u.y - 6, 18, 7, 0, 0, 7); x.fill();
+  x.fillStyle = '#d7f1ff'; x.fillRect(u.x - 3, u.y - 26, 6, 20);
+  x.fillStyle = teamColor(u.team); x.font = '600 11px "Noto Sans KR"'; x.textAlign = 'center'; x.fillText('샘 ' + u.hp, u.x, u.y - 32);
+}
+const SUM_LOOK = {
+  niffler: ['#3b2f2f', '니플러'], centaur: ['#8a5a32', '켄타우로스'], pixie: ['#5ab8ff', '픽시'], troll: ['#7a8a6a', '트롤'], book: ['#7a4b2a', '괴물 책'],
+  phoenix: ['#ff7a2a', '불사조'], fluffy: ['#2b2b33', '플러피'], orange: ['#ff9b3d', '주황버섯'], zombie: ['#8a7aa6', '좀비 버섯'], slime: ['#6ad56a', '슬라임'],
+  slimeBomb: ['#ff6a4a', '자폭'], slimeCharm: ['#ff8ad8', '매혹'], yeti: ['#e8f2ff', '예티'], hippogriff: ['#a9a9b8', '히포그리프'], thestral: ['#30303c', '세스트랄'],
+  basilisk: ['#5f8f3a', '바실리스크'], snake: ['#4caf50', '뱀'], dog: ['#b98a5a', '강아지'], angelSky: ['#ffe6f6', '엔젤 슬라임'], bahamut: ['#cdb8ff', '바하뮤트'], ifrit: ['#ff6a2a', '이프리트'], freezer: ['#bfefff', '프리저'],
+};
+function drawSummon(x, g, u) {
+  const [col, nm] = SUM_LOOK[u.def] || ['#999', u.def];
+  const w = u.w, h = u.h, X = u.x, Y = u.y;
+  x.save();
+  if (!u.fly && u.def !== 'angelSky') { x.fillStyle = teamColor(u.team); x.globalAlpha *= 0.55; x.beginPath(); x.ellipse(X, Y + 1, w / 2 + 4, 4, 0, 0, 7); x.fill(); x.globalAlpha /= 0.55; }
+  x.fillStyle = col;
+  if (u.def === 'angelSky') { x.fillStyle = 'rgba(255,240,250,.9)'; x.beginPath(); x.ellipse(X, Y - 20, 34, 24, 0, 0, 7); x.fill(); x.fillStyle = '#ffd36b'; x.beginPath(); x.ellipse(X, Y - 50, 20, 5, 0, 0, 7); x.stroke(); x.fill();
+    x.fillStyle = '#c26aa0'; x.font = '600 12px "Noto Sans KR"'; x.textAlign = 'center'; x.fillText('가디언 엔젤 슬라임', X, Y + 16);
+    const foe = g.wiz[1 - u.team]; x.restore(); return; }
+  if (u.ash) { x.fillStyle = '#555'; x.beginPath(); x.ellipse(X, Y - 5, 14, 6, 0, 0, 7); x.fill(); x.restore(); label(x, u, '잿더미'); return; }
+  switch (u.def) {
+    case 'troll': case 'yeti': case 'fluffy': case 'zombie': case 'orange': case 'slime': case 'slimeBomb': case 'slimeCharm':
+      roundRect(x, X - w / 2, Y - h, w, h, Math.min(w, h) / 2.4); x.fill();
+      if (u.def === 'fluffy') { x.fillStyle = '#44444f'; for (const k of [-16, 0, 16]) { x.beginPath(); x.arc(X + k, Y - h - 4, 11, 0, 7); x.fill(); } }
+      if (['orange', 'zombie'].includes(u.def)) { x.fillStyle = u.def === 'orange' ? '#ffd9a8' : '#ded6ea'; x.fillRect(X - w / 4, Y - h / 2, w / 2, h / 2); }
+      break;
+    case 'book': x.fillRect(X - w / 2, Y - h, w, h); x.fillStyle = '#fff'; for (let i = 0; i < 4; i++) x.fillRect(X - w / 2 + 3 + i * 6, Y - h / 2 - 2, 3, 5); break;
+    case 'snake': case 'basilisk': x.beginPath(); x.ellipse(X, Y - h / 2, w / 2, h / 2, 0, 0, 7); x.fill(); x.fillStyle = '#ffeb3b'; x.beginPath(); x.arc(X + u.facing * w * 0.38, Y - h * 0.6, 2.5, 0, 7); x.fill(); break;
+    default: x.beginPath(); x.ellipse(X, Y - h / 2, w / 2, h / 2, 0, 0, 7); x.fill();
+      if (u.fly) { x.fillStyle = 'rgba(255,255,255,.5)'; const fl = Math.sin(g.t * 20) * 6; x.beginPath(); x.ellipse(X - 6, Y - h - 2 + fl * 0.2, 8, 4 + fl * 0.3, -0.4, 0, 7); x.ellipse(X + 6, Y - h - 2 + fl * 0.2, 8, 4 + fl * 0.3, 0.4, 0, 7); x.fill(); }
+  }
+  x.strokeStyle = teamColor(u.team); x.lineWidth = 2; x.strokeRect(X - w / 2 - 1, Y - h - 1, 0, 0);
+  x.restore();
+  label(x, u, nm);
+}
+function label(x, u, nm) {
+  const top = u.y - u.h - 8;
+  x.font = '600 11px "Noto Sans KR"'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.fillText(nm, u.x, top - 6);
+  if (u.hitCount) { x.fillStyle = teamColor(u.team); for (let i = 0; i < u.hp; i++) x.fillRect(u.x - 12 + i * 9, top - 2, 7, 4); return; }
+  const bw = Math.max(26, u.w); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(u.x - bw / 2, top - 2, bw, 4); x.fillStyle = teamColor(u.team); x.fillRect(u.x - bw / 2, top - 2, bw * Math.max(0, u.hp / u.maxHp), 4);
+}
+function drawZone(x, g, z) {
+  x.save();
+  const a = Math.min(1, z.t * 2);
+  switch (z.type) {
+    case 'aurora': x.fillStyle = `rgba(120,255,170,${0.14 * a})`; x.beginPath(); x.ellipse(z.x, z.y - 10, z.r, z.r * 0.6, 0, 0, 7); x.fill(); x.strokeStyle = 'rgba(141,255,176,.6)'; x.stroke(); break;
+    case 'incar': x.setLineDash([6, 6]); x.strokeStyle = '#e0c08a'; x.lineWidth = 2; x.beginPath(); x.arc(z.x, z.y - 20, z.r, 0, 7); x.stroke(); break;
+    case 'mist': for (let i = 0; i < 6; i++) { x.fillStyle = `rgba(140,230,90,${0.13 * a})`; x.beginPath(); x.arc(z.x + Math.sin(g.t * 2 + i) * z.r * 0.6, z.y - 20 + Math.cos(g.t * 1.6 + i * 2) * 18, z.r * 0.45, 0, 7); x.fill(); } break;
+    case 'flame': { const w = z.follow; const f = w.facing; x.fillStyle = 'rgba(255,120,50,.35)'; x.beginPath(); x.moveTo(w.x, w.y - 24); x.lineTo(w.x + f * z.r, w.y - 24 - 30 - z.r * 0.35); x.lineTo(w.x + f * z.r, w.y - 24 + 30 + z.r * 0.35); x.closePath(); x.fill(); break; }
+    case 'thunder': { const w = z.follow; x.fillStyle = '#fff59a'; x.shadowColor = '#ffe95a'; x.shadowBlur = 18; x.beginPath(); x.arc(w.x + w.facing * 18, w.y - 56, 9, 0, 7); x.fill(); break; }
+    case 'diabolica': x.strokeStyle = `rgba(80,160,255,${0.8 * a})`; x.lineWidth = 6; x.beginPath(); x.arc(z.x, z.y - 24, z.r, 0, 7); x.stroke(); break;
+    case 'crucio': { const w = z.follow, t = z.target; x.strokeStyle = 'rgba(217,75,255,.85)'; x.lineWidth = 3 + Math.sin(g.t * 40) * 1.5; x.beginPath(); x.moveTo(w.x + w.facing * 22, w.y - 30); x.lineTo(t.x, t.y - (t.h || 20) / 2); x.stroke(); break; }
+    case 'river': x.fillStyle = 'rgba(79,182,255,.22)'; roundRect(x, z.x - z.r, z.y - z.r * 1.2, z.r * 2, z.r * 1.2, 10); x.fill(); x.strokeStyle = 'rgba(160,220,255,.7)'; x.lineWidth = 2; x.stroke(); break;
+    case 'mushmom': x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.ellipse(z.x, z.y, z.r * (1 - z.t / 0.7 * 0.6), 8, 0, 0, 7); x.fill(); x.fillStyle = '#ff9b3d'; x.beginPath(); x.ellipse(z.x, z.y - 40 - z.t * 300, 40, 26, 0, 0, 7); x.fill(); break;
+  }
+  x.restore();
+  // 엔젤 슬라임 낙하 그림자
+  for (const u of g.units) if (u.def === 'angelSky' && u.shadow) { x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.ellipse(u.shadow.x, u.shadow.y, 22, 6, 0, 0, 7); x.fill(); }
+}
+function drawFx(x, f) {
+  const k = f.age / f.t;
+  x.save(); x.globalAlpha = 1 - k;
+  switch (f.type) {
+    case 'boom': x.fillStyle = f.c; x.globalAlpha = (1 - k) * 0.5; x.beginPath(); x.arc(f.x, f.y, f.r * (0.4 + k * 0.6), 0, 7); x.fill(); break;
+    case 'ring': x.strokeStyle = f.c; x.lineWidth = 3; x.beginPath(); x.arc(f.x, f.y, f.r * (0.5 + k * 0.5), 0, 7); x.stroke(); break;
+    case 'line': case 'arrow': x.strokeStyle = f.c; x.lineWidth = f.type === 'arrow' ? 2 : 3; x.beginPath(); x.moveTo(f.x, f.y); x.lineTo(f.x2, f.y2); x.stroke(); break;
+    case 'beam': x.strokeStyle = f.c; x.lineWidth = 8; x.globalAlpha = (1 - k) * 0.6; x.beginPath(); x.moveTo(f.x, f.y); x.lineTo(f.x2, f.y2); x.stroke(); break;
+    case 'zap': { x.strokeStyle = f.c; x.lineWidth = 2.5; x.beginPath(); x.moveTo(f.x, f.y); for (let i = 1; i <= 6; i++) { const t = i / 6; x.lineTo(f.x + (f.x2 - f.x) * t + (i < 6 ? (Math.random() - 0.5) * 16 : 0), f.y + (f.y2 - f.y) * t + (i < 6 ? (Math.random() - 0.5) * 16 : 0)); } x.stroke(); break; }
+    case 'slash': x.strokeStyle = f.c; x.lineWidth = 6; x.beginPath(); x.arc(f.x - f.dir * 40, f.y, 70, -0.9, 0.9); x.stroke(); break;
+    case 'puff': x.fillStyle = f.c; x.globalAlpha = (1 - k) * 0.6; for (let i = 0; i < 5; i++) { x.beginPath(); x.arc(f.x + Math.cos(i * 1.3) * 16 * k, f.y + Math.sin(i * 1.3) * 12 * k, 8 * (1 - k) + 2, 0, 7); x.fill(); } break;
+    case 'hit': x.fillStyle = f.c; x.beginPath(); x.arc(f.x, f.y, 6 * (1 - k) + 2, 0, 7); x.fill(); break;
+    case 'flash': x.fillStyle = f.c; x.globalAlpha = (1 - k) * 0.25; x.fillRect(-OX, 0, 1280, 548); break;
+  }
+  x.restore();
+}
+function drawAim(x, g, ui) {
+  const w = g.wiz[0], foe = g.wiz[1], a = ui.aim;
+  x.save(); x.lineWidth = 2.5;
+  const ok = a.ok !== false;
+  x.strokeStyle = ok ? 'rgba(120,170,255,.95)' : 'rgba(255,110,110,.95)'; x.fillStyle = ok ? 'rgba(120,170,255,.15)' : 'rgba(255,110,110,.12)';
+  const c = a.card;
+  if (a.place) {
+    const m = ui.marker; x.setLineDash([5, 5]); x.beginPath(); x.ellipse(m.x, m.y - 2, 26, 7, 0, 0, 7); x.fill(); x.stroke(); x.setLineDash([]);
+    x.globalAlpha = 0.5; x.fillStyle = '#8fd3ff'; roundRect(x, m.x - 12, m.y - 34, 24, 30, 6); x.fill(); x.globalAlpha = 1;
+    x.font = '700 13px "Noto Sans KR"'; x.textAlign = 'center'; x.fillStyle = '#cfe0ff'; x.fillText(a.comp ? '순간이동' : '여기에 소환', m.x, m.y - 42);
+    x.restore(); return;
+  }
+  if (!c) { x.restore(); return; }
+  const s = {x: w.x, y: w.y - 28}, tp = aimPoint(g, w);
+  x.setLineDash([8, 7]);
+  if (c.aim === 'wiz' && !c.range) { x.beginPath(); x.moveTo(s.x, s.y); x.quadraticCurveTo((s.x + tp.x) / 2, Math.min(s.y, tp.y) - 70, tp.x, tp.y); x.stroke(); }
+  else if (c.aim === 'pierce') { const d = Math.hypot(tp.x - s.x, tp.y - s.y) || 1; x.lineWidth = c.id === 'ventus' || c.id === 'frozenorb' ? 14 : 8; x.globalAlpha = 0.5; x.beginPath(); x.moveTo(s.x, s.y); x.lineTo(s.x + (tp.x - s.x) / d * 1300, s.y + (tp.y - s.y) / d * 1300); x.stroke(); }
+  else if (c.aim === 'point') { x.beginPath(); x.arc(tp.x, (tp.blind ? FLOOR : foe.y) - 20, c.id === 'incarcerous' ? 110 : 85, 0, 7); x.fill(); x.stroke(); }
+  else if (c.range) { x.beginPath(); x.arc(w.x, w.y - 24, c.range, 0, 7); x.fill(); x.stroke(); }
+  else if (c.id === 'thunder') { x.beginPath(); x.arc(w.x, w.y - 24, 380, 0, 7); x.stroke(); }
+  else if (c.id === 'flamesweep') { x.beginPath(); x.moveTo(w.x, w.y - 24); x.lineTo(w.x + w.facing * 190, w.y - 120); x.lineTo(w.x + w.facing * 190, w.y + 72); x.closePath(); x.fill(); x.stroke(); }
+  else if (c.id === 'diabolica') { x.beginPath(); x.arc(w.x, w.y - 24, 95, 0, 7); x.fill(); x.stroke(); }
+  else { x.beginPath(); x.arc(w.x, w.y - 24, c.id === 'aurora' ? 80 : 32, 0, 7); x.fill(); x.stroke(); }
+  x.restore();
+  if (a.why) { x.font = '700 14px "Noto Sans KR"'; x.textAlign = 'center'; x.fillStyle = '#ffb0a8'; x.fillText(a.why, w.x, w.y - 98); }
+}
+// 로비 그림: 작은 결투장 장면
+function drawHero(cv, t) {
+  const x = cv.getContext && cv.getContext('2d'); if (!x) return;
+  const W2 = cv.width, H2 = cv.height;
+  const gr = x.createLinearGradient(0, 0, 0, H2); gr.addColorStop(0, '#222a66'); gr.addColorStop(1, '#0b0e28'); x.fillStyle = gr; x.fillRect(0, 0, W2, H2);
+  x.fillStyle = 'rgba(79,134,255,.12)'; x.fillRect(0, 0, W2 / 2, H2); x.fillStyle = 'rgba(255,90,78,.1)'; x.fillRect(W2 / 2, 0, W2 / 2, H2);
+  for (let i = 0; i < 9; i++) { const cx = 40 + i * 76, cy = 60 + Math.sin(t + i) * 6 + (i % 2) * 20; x.fillStyle = '#efe6c8'; x.fillRect(cx - 2, cy, 4, 12); x.fillStyle = 'rgba(255,210,110,.8)'; x.beginPath(); x.ellipse(cx, cy - 3, 2.5, 5, 0, 0, 7); x.fill(); }
+  x.fillStyle = '#c8b18a'; x.fillRect(20, 250, W2 - 40, 12); x.fillRect(60, 180, 220, 9); x.fillRect(W2 - 280, 180, 220, 9);
+  x.setLineDash([8, 6]); x.strokeStyle = 'rgba(231,196,109,.6)'; x.lineWidth = 2; x.beginPath(); x.moveTo(W2 / 2, 30); x.lineTo(W2 / 2, 250); x.stroke(); x.setLineDash([]);
+  const wiz = (px, py, c, f) => { x.fillStyle = c; x.beginPath(); x.moveTo(px - 11, py); x.lineTo(px + 11, py); x.lineTo(px + 7, py - 26); x.lineTo(px - 7, py - 26); x.fill(); x.fillStyle = '#f2d2b0'; x.beginPath(); x.arc(px, py - 32, 7, 0, 7); x.fill(); x.fillStyle = '#1b1830'; x.beginPath(); x.moveTo(px - 10, py - 36); x.lineTo(px + 10, py - 36); x.lineTo(px + f * 5, py - 55); x.fill(); };
+  wiz(170, 180, '#a4262c', 1); wiz(W2 - 170, 180, '#1f6b45', -1);
+  const k = (t * 0.6) % 1; const bx = 190 + (W2 - 380) * k, by = 150 - Math.sin(k * Math.PI) * 60;
+  const gl = x.createRadialGradient(bx, by, 0, bx, by, 18); gl.addColorStop(0, '#fff'); gl.addColorStop(0.4, '#ff5b5b'); gl.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gl; x.beginPath(); x.arc(bx, by, 18, 0, 7); x.fill();
+  x.fillStyle = '#5ab86a'; x.beginPath(); x.ellipse(W2 / 2 + 60 + Math.sin(t * 2) * 10, 238, 16, 12, 0, 0, 7); x.fill();
+}
+
+// ===== 화면과 입력 =====
+{
+const $ = id => document.getElementById(id);
+const store = {get(k, d) { try { const v = localStorage.getItem('duelclub.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('duelclub.' + k, JSON.stringify(v)); } catch (e) {} }};
+const S = {house: store.get('house', 0), deck: store.get('deck', null), ai: store.get('ai', 'normal'), op: store.get('op', 'random'), g: null, ais: [], raf: 0, last: 0, acc: 0, tab: 'spell', draft: null, oppDeck: null};
+if (!validDeck(S.deck)) S.deck = clone(PRESETS[0]);
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function validDeck(d) { return d && Array.isArray(d.basics) && d.basics.length === 8 && d.basics.every(id => CARD[id] && ['spell','summon'].includes(CARD[id].type)) && new Set(d.basics).size === 8 && CARD[d.comp]?.type === 'comp' && CARD[d.arti]?.type === 'arti'; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
+function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
+
+// ---- 화면 맞추기 ----
+function fit() { const st = $('stage'); const k = Math.min(innerWidth / 1280, innerHeight / 720); st.style.transform = `scale(${k})`; }
+addEventListener('resize', fit); fit();
+
+// ---- 로비 ----
+function renderLobby() {
+  $('houseSeg').innerHTML = HOUSES.map((h, i) => `<button data-h="${i}" class="${i === S.house ? 'on' : ''}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${h.c1};margin-right:6px"></span>${h.name}</button>`).join('');
+  $('aiSeg').innerHTML = Object.entries(AI_LV).map(([k, v]) => `<button data-ai="${k}" class="${k === S.ai ? 'on' : ''}">${v.name}</button>`).join('');
+  $('opSeg').innerHTML = [['random', '상대 덱 무작위'], ['preset', '상대 덱 추천 덱 중'], ['mirror', '내 덱과 같게']].map(([k, n]) => `<button data-op="${k}" class="${k === S.op ? 'on' : ''}">${n}</button>`).join('');
+  const d = S.deck;
+  $('deckMini').innerHTML = d.basics.map(id => { const c = CARD[id]; return `<span class="${c.type === 'summon' ? 'sm' : ''} ${c.maple ? 'mp' : ''}">${c.mp} · ${esc(c.name)}</span>`; }).join('') +
+    `<span class="cp">동료 · ${esc(CARD[d.comp].name)}</span><span class="ar">기물 · ${esc(CARD[d.arti].name)}</span>`;
+}
+$('houseSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.house = +b.dataset.h; store.set('house', S.house); renderLobby(); };
+$('aiSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.ai = b.dataset.ai; store.set('ai', S.ai); renderLobby(); };
+$('opSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.op = b.dataset.op; store.set('op', S.op); renderLobby(); };
+$('toDeck').onclick = () => openDeck();
+$('start').onclick = () => startMatch();
+let heroT = 0; (function heroLoop() { if ($('lobby').classList.contains('on')) drawHero($('heroCv'), heroT += 0.03); requestAnimationFrame(heroLoop); })();
+
+// ---- 덱 편성 ----
+const TABS = [['spell', '주문 22'], ['summon', '소환 17'], ['comp', '동료 14'], ['arti', '마법 기물 14']];
+function openDeck() { S.draft = clone(S.deck); show('deck'); renderDeck(); }
+function cardHTML(c, sel) {
+  const cls = `pcard ${c.type} ${c.maple ? 'maple' : ''} ${sel ? 'sel' : ''}`;
+  if (c.type === 'comp') return `<button class="${cls}" data-id="${c.id}"><div class="nm">${esc(c.name)}</div><div class="aim">쿨타임 ${c.cd}초</div><div class="ds">패시브: ${esc(c.pas)}</div><div class="pr">액티브: ${esc(c.act)}</div>${c.maple ? '<span class="tagm">메이플</span>' : ''}${sel ? '<span class="check">선택</span>' : ''}</button>`;
+  if (c.type === 'arti') return `<button class="${cls}" data-id="${c.id}"><div class="nm">${esc(c.name)}</div><div class="aim">패시브</div><div class="ds">${esc(c.sum)}</div>${c.maple ? '<span class="tagm">메이플</span>' : ''}${sel ? '<span class="check">선택</span>' : ''}</button>`;
+  return `<button class="${cls}" data-id="${c.id}"><span class="cost">${c.mp}</span><div class="nm">${esc(c.name)}</div><div class="aim">${c.type === 'spell' ? '주문 · ' + AIM_NAME[c.aim] : '소환 · ' + esc(c.move)}</div><div class="ds">${esc(c.sum)}</div><div class="pr">${esc(c.proto)}</div>${c.maple ? '<span class="tagm">메이플</span>' : ''}${sel ? '<span class="check">덱</span>' : ''}</button>`;
+}
+function renderDeck() {
+  const d = S.draft;
+  $('tabs').innerHTML = TABS.map(([k, n]) => `<button data-t="${k}" class="${k === S.tab ? 'on' : ''}">${n}</button>`).join('');
+  $('pool').innerHTML = CARDS.filter(c => c.type === S.tab).map(c => cardHTML(c, d.basics.includes(c.id) || d.comp === c.id || d.arti === c.id)).join('');
+  const n = d.basics.length;
+  $('deckCount').innerHTML = `기본 카드 <b class="${n === 8 ? '' : 'bad'}">${n}</b> / 8 · 평균 MP <b>${n ? (d.basics.reduce((a, id) => a + CARD[id].mp, 0) / n).toFixed(1) : '-'}</b>`;
+  const slots = [];
+  for (let i = 0; i < 8; i++) { const id = d.basics[i]; slots.push(id ? `<div class="slot f" data-rm="${id}"><span>${esc(CARD[id].name)}</span><small>${CARD[id].type === 'spell' ? '주문' : '소환'} · ${CARD[id].mp}MP ✕</small></div>` : `<div class="slot"><small>빈 자리</small></div>`); }
+  slots.push(`<div class="slot f"><span>${esc(CARD[d.comp].name)}</span><small>동료</small></div>`, `<div class="slot f"><span>${esc(CARD[d.arti].name)}</span><small>마법 기물</small></div>`);
+  $('decklist').innerHTML = slots.join('');
+  $('presetSeg').innerHTML = PRESETS.map((p, i) => `<button data-p="${i}">${esc(p.name)}</button>`).join('');
+  $('deckDone').disabled = n !== 8; $('deckDone').style.opacity = n === 8 ? 1 : 0.5;
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.tab = b.dataset.t; renderDeck(); };
+$('pool').onclick = e => {
+  const b = e.target.closest('.pcard'); if (!b) return; const c = CARD[b.dataset.id], d = S.draft;
+  if (c.type === 'comp') d.comp = c.id; else if (c.type === 'arti') d.arti = c.id;
+  else if (d.basics.includes(c.id)) d.basics = d.basics.filter(x => x !== c.id);
+  else if (d.basics.length < 8) d.basics.push(c.id); else toast('기본 카드는 8장까지예요. 오른쪽에서 한 장을 빼 주세요');
+  renderDeck();
+};
+$('decklist').onclick = e => { const s = e.target.closest('[data-rm]'); if (!s) return; S.draft.basics = S.draft.basics.filter(x => x !== s.dataset.rm); renderDeck(); };
+$('presetSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.draft = clone(PRESETS[+b.dataset.p]); renderDeck(); };
+$('randDeck').onclick = () => { S.draft = randomDeck(); renderDeck(); };
+$('deckDone').onclick = () => { if (!validDeck(S.draft)) return; S.deck = S.draft; store.set('deck', S.deck); show('lobby'); renderLobby(); };
+function randomDeck() {
+  const b = shuffle(CARDS.filter(c => c.type === 'spell' || c.type === 'summon').map(c => c.id)).slice(0, 8);
+  return {basics: b, comp: pick(CARDS.filter(c => c.type === 'comp')).id, arti: pick(CARDS.filter(c => c.type === 'arti')).id};
+}
+
+// ---- 매칭 ----
+let matchTimers = [];
+function later(fn, ms) { matchTimers.push(setTimeout(fn, ms)); }
+function startMatch(same) {
+  matchTimers.forEach(clearTimeout); matchTimers = [];
+  if (!same || !S.oppDeck) S.oppDeck = S.op === 'mirror' ? clone(S.deck) : S.op === 'preset' ? clone(pick(PRESETS)) : randomDeck();
+  const opHouse = pick([0, 1, 2, 3].filter(i => i !== S.house));
+  S.opHouse = opHouse;
+  $('match').classList.add('on'); $('mTitle').textContent = '상대를 찾는 중';
+  $('mBody').innerHTML = `<div class="spin"></div><p style="color:var(--muted)">랭크 점수가 비슷한 상대를 찾고 있어요</p>`;
+  later(() => {
+    $('mTitle').textContent = 'AI 연습 상대와 결투';
+    const od = S.oppDeck;
+    $('mBody').innerHTML = `<div class="vs"><div class="who"><b>나 · ${HOUSES[S.house].name}</b>${esc(CARD[S.deck.comp].name)} · ${esc(CARD[S.deck.arti].name)}</div><div class="serif" style="font-size:26px;color:var(--gold)">VS</div>
+      <div class="who"><b>상대 · ${HOUSES[opHouse].name}</b>${esc(CARD[od.comp].name)} · ${esc(CARD[od.arti].name)}<br><small style="color:var(--muted)">AI ${AI_LV[S.ai].name}</small></div></div><div id="count">3</div>`;
+    let n = 3; const tick = () => { n--; if (n > 0) { $('count').textContent = n; later(tick, 700); } else { $('count').textContent = '결투!'; later(() => { $('match').classList.remove('on'); beginBattle(); }, 500); } };
+    later(tick, 700);
+  }, 1300);
+}
+function beginBattle() {
+  const hp = clamp(+$('tHp').value || 1000, 100, 5000), mp = clamp(+$('tMp').value, 0, 10);
+  S.speed = clamp(+$('tSpd').value || 1, 0.5, 3);
+  S.g = newGame({decks: [S.deck, S.oppDeck], names: ['나', '상대'], houses: [S.house, S.opHouse], aiLevel: S.ai, hp, startMp: isNaN(mp) ? 4 : mp});
+  S.ais = [newAI(1, S.ai)];
+  BG = makeBg([HOUSES[S.house], HOUSES[S.opHouse]]);
+  UI.aim = null; UI.marker = null; held.clear(); Object.assign(S.g.input[0], blankInput());
+  S.hudCache = {}; buildHud(); show('battle'); $('stage').focus?.();
+  banner('결투 시작', '초반 · MP 2초에 1');
+  S.phaseShown = 0; S.last = performance.now(); S.acc = 0;
+  cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(loop);
+}
+
+// ---- 루프 ----
+const UI = {aim: null, marker: null};
+function loop(now) {
+  const g = S.g; if (!g) return;
+  let dt = Math.min(0.1, (now - S.last) / 1000) * S.speed; S.last = now;
+  if (!g.paused) {
+    S.acc += dt;
+    while (S.acc >= 1 / 60) { S.acc -= 1 / 60; tick(1 / 60); if (g.over) break; }
+  }
+  render($('cv').getContext('2d'), g, UI);
+  hud();
+  if (g.over) { setTimeout(showResult, 900); return; }
+  S.raf = requestAnimationFrame(loop);
+}
+function tick(dt) {
+  const g = S.g, inp = g.input[0];
+  inp.left = held.has('ArrowLeft'); inp.right = held.has('ArrowRight'); inp.up = held.has('ArrowUp'); inp.down = held.has('ArrowDown');
+  if (UI.aim && UI.aim.place) moveMarker(dt);
+  if (UI.aim) updateAimOk();
+  for (const a of S.ais) { aiStep(g, a, dt); aiCopy(g, a); }
+  step(g, dt);
+  if (g.phase !== S.phaseShown) { S.phaseShown = g.phase; banner(g.phase === 1 ? '중반' : '종반', g.phase === 1 ? 'MP 회복 2배' : '5초마다 양쪽 체력이 깎여요'); }
+}
+
+// ---- 입력 ----
+const held = new Set();
+const KEYMAP = {Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3, Digit5: 'comp', Numpad5: 'comp', Digit6: 'copy', Numpad6: 'copy'};
+addEventListener('keydown', e => {
+  if (!$('battle').classList.contains('on') || !S.g) return;
+  const k = e.code;
+  if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','AltLeft','AltRight','Tab'].includes(k) || k in KEYMAP) e.preventDefault();
+  if (k === 'Escape') { if (UI.aim) { cancelAim(); } else togglePause(); return; }
+  if (S.g.paused || S.g.over) return;
+  if (e.repeat) return;
+  held.add(k);
+  if (UI.aim && UI.aim.place && k.startsWith('Arrow')) { placeKey(k); return; }
+  if (k === 'Space' || k === 'AltLeft' || k === 'AltRight') { S.g.input[0].jump = 1; return; }
+  if (k === 'ShiftLeft' || k === 'ShiftRight') { const vert = held.has('ArrowUp') ? -1 : held.has('ArrowDown') ? 1 : 0; hinzTeleport(S.g, 0, S.g.wiz[0].facing, vert); return; }
+  if (k in KEYMAP) startAim(KEYMAP[k], k);
+});
+addEventListener('keyup', e => {
+  const k = e.code; held.delete(k);
+  if (k === 'AltLeft' || k === 'AltRight') e.preventDefault();
+  if (!S.g || !UI.aim || UI.aim.key !== k) return;
+  releaseAim();
+});
+addEventListener('blur', () => { held.clear(); if (UI.aim) cancelAim(); if ($('battle').classList.contains('on') && S.g && !S.g.over) $('focus').classList.add('on'); });
+$('focus').onclick = () => $('focus').classList.remove('on');
+addEventListener('focus', () => $('focus').classList.remove('on'));
+
+function slotCard(slot) { const p = S.g.players[0]; return slot === 'comp' ? CARD[p.comp] : slot === 'copy' ? CARD[p.copyCard] : CARD[p.hand[slot]]; }
+function startAim(slot, key) {
+  const g = S.g, p = g.players[0];
+  if (slot === 'copy' && !p.copyCard) return;
+  if (slot === 'comp') {
+    if (p.compCd > 0) return toast(`동료 쿨타임 ${Math.ceil(p.compCd)}초`);
+    if (p.comp === 'luminous' && !(p.light >= 2 && p.dark >= 2)) return toast('빛·어둠 게이지가 아직 안 찼어요');
+    if (CARD[p.comp].pick) { UI.aim = {slot, key, place: true, comp: true}; UI.marker = startMarker(); g.input[0].aim = 'place'; return; }
+    UI.aim = {slot, key, compOnly: true}; return;
+  }
+  const id = slot === 'copy' ? p.copyCard : p.hand[slot];
+  let c = CARD[id]; if (id === 'priori') c = CARD[g.lastSpell[0]] || c;
+  const cost = cardCost(g, 0, id, slot);
+  if (cost > p.mp) return toast('MP가 모자라요');
+  if (!canCast(g, 0)) return toast(g.wiz[0].rope ? '줄 위에서는 시전할 수 없어요' : has(g.wiz[0], 'disarm') ? '무장 해제 상태예요' : '지금은 행동할 수 없어요');
+  if (id === 'priori' && !g.lastSpell[0]) return toast('직전에 쓴 주문이 없어요');
+  UI.aim = {slot, key, card: c, id};
+  if (c.type === 'summon' && !['phoenix','angel','mushmom'].includes(c.id)) { UI.aim.place = true; UI.marker = startMarker(); g.input[0].aim = 'place'; }
+}
+function updateAimOk() {
+  const a = UI.aim, g = S.g; if (!a.card) return;
+  if (a.card.range) { const w = g.wiz[0], f = g.wiz[1]; const ok = Math.abs(f.x - w.x) <= a.card.range && Math.abs(f.y - w.y) <= 140; a.ok = ok; a.why = ok ? '' : '사거리 밖 · 떼면 취소'; }
+}
+function releaseAim() {
+  const a = UI.aim, g = S.g; UI.aim = null; g.input[0].aim = null;
+  if (a.slot === 'comp') { const r = useComp(g, 0, a.place ? {x: UI.marker.x, y: UI.marker.y} : null); if (!r.ok) toast(r.why || '지금은 쓸 수 없어요'); return; }
+  if (a.ok === false) return toast('사거리 밖이라 취소했어요');
+  const r = useCard(g, 0, a.slot, a.place ? {x: UI.marker.x, y: UI.marker.y} : null);
+  if (!r.ok) toast({'MP 부족': 'MP가 모자라요', '줄 위에서는 시전 불가': '줄 위에서는 시전할 수 없어요'}[r.why] || r.why || '쓸 수 없어요');
+}
+function cancelAim() { UI.aim = null; if (S.g) S.g.input[0].aim = null; }
+function startMarker() { const w = S.g.wiz[0]; const p = platBelow(w.x, w.y - 2); return {x: w.x, y: p.y, plat: p}; }
+function moveMarker(dt) { const m = UI.marker; const d = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0); const [lo, hi] = halfBounds(0); m.x = clamp(m.x + d * 420 * dt, Math.max(lo, m.plat.x1 + 6), Math.min(hi, m.plat.x2 - 6)); }
+function placeKey(k) {
+  if (k !== 'ArrowUp' && k !== 'ArrowDown') return; const m = UI.marker;
+  const ps = sidePlats(0).sort((a, b) => a.y - b.y); const i = ps.indexOf(m.plat);
+  const n = ps[clamp(i + (k === 'ArrowUp' ? -1 : 1), 0, ps.length - 1)]; m.plat = n; m.y = n.y; m.x = clamp(m.x, n.x1 + 6, Math.min(n.x2 - 6, CX - 14));
+}
+$('cv').addEventListener('mousemove', e => {
+  if (!UI.aim || !UI.aim.place) return;
+  const r = $('cv').getBoundingClientRect(); const mx = (e.clientX - r.left) / r.width * 1280 - OX, my = (e.clientY - r.top) / r.height * 548;
+  if (mx > CX) return; const p = sidePlats(0).filter(q => mx >= q.x1 && mx <= q.x2).sort((a, b) => Math.abs(a.y - my) - Math.abs(b.y - my))[0];
+  if (p) UI.marker = {x: clamp(mx, 14, CX - 14), y: p.y, plat: p};
+});
+$('hand').addEventListener('click', e => { const b = e.target.closest('.hcard'); if (!b || !S.g || S.g.over) return; const slot = b.dataset.s === 'copy' ? 'copy' : +b.dataset.s; const r = useCard(S.g, 0, slot, null); if (!r.ok) toast(r.why || '쓸 수 없어요'); });
+$('comp').addEventListener('click', () => { if (!S.g || S.g.over) return; const r = useComp(S.g, 0, null); if (!r.ok) toast(r.why || '지금은 쓸 수 없어요'); });
+
+// ---- HUD ----
+function buildHud() {
+  const p = S.g.players[0];
+  $('mpcells').innerHTML = Array.from({length: p.mpMax}, () => '<i><b></b></i>').join('');
+  $('hand').innerHTML = [0, 1, 2, 3].map(i => `<div class="hcard" data-s="${i}"></div>`).join('') + `<div class="hcard" data-s="copy" id="copyc"></div>`;
+  $('compNm').textContent = CARD[p.comp].name;
+  $('artiTx').innerHTML = `${esc(CARD[p.arti].name)}<small>패시브 · ${esc(CARD[p.arti].sum)}</small>`;
+}
+function setOnce(key, el, prop, val) { if (S.hudCache[key] !== val) { S.hudCache[key] = val; el[prop] = val; } }
+function hud() {
+  const g = S.g, p = g.players[0], op = g.players[1], w = g.wiz[0], f = g.wiz[1];
+  const hpTx = (pl, u) => `${pl.name} · ${HOUSES[pl.house].name} ${Math.max(0, Math.round(u.hp))} / ${u.maxHp}`;
+  setOnce('hm', $('hpMeTx'), 'textContent', hpTx(p, w)); setOnce('ho', $('hpOpTx'), 'textContent', hpTx(op, f));
+  for (const [bar, lag, u] of [['hpMeBar', 'hpMeLag', w], ['hpOpBar', 'hpOpLag', f]]) { const pc = Math.max(0, u.hp / u.maxHp * 100) + '%'; $(bar).style.width = pc; $(lag).style.width = pc; }
+  for (const ev of g.events.splice(0)) { if (ev.e === 'hitWiz') { const el = $(ev.team === 0 ? 'hpMe' : 'hpOp'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } if (ev.e === 'discard' && ev.team === 0) toast('엑스펠리아르무스! 핸드 2장을 잃었어요'); }
+  const rem = g.phase < 2 ? Math.max(0, 180 - g.t) : Math.max(0, 230 - g.t);
+  const s = Math.ceil(rem);
+  setOnce('tm', $('tmV'), 'textContent', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+  setOnce('tp', $('tmP'), 'textContent', ['초반', '중반 · MP 2배', `종반 · 체력 -${2 * (g.sdIdx + 1)}%까지`][g.phase]);
+  $('timer').classList.toggle('sd', g.phase === 2);
+  // MP
+  setOnce('mpl', $('mpLab'), 'textContent', `MP ${Math.floor(p.mp)} / ${p.mpMax}`);
+  const cells = $('mpcells').children;
+  for (let i = 0; i < cells.length; i++) { const v = clamp(p.mp - i, 0, 1); const b = cells[i].firstChild; b.style.transform = `scaleX(${v})`; cells[i].classList.toggle('part', v > 0 && v < 1); }
+  const sub = [p.lumiFree > 0 ? `이퀄리브리엄: ${p.lumiFree}장 MP 0` : '', p.hermioneReady ? '헤르미온느: 다음 주문 -2' : '', p.fear ? `공포 ${p.fear} (회복 -${p.fear * 5}%)` : '', p.comp === 'hinz' ? (p.hinzT > 0 ? `Shift 텔레포트 ${Math.ceil(p.hinzT)}초` : 'Shift 텔레포트 가능') : '', w.shield > 0 ? '프로테고 방어막' : ''].filter(Boolean).join(' · ');
+  setOnce('mps', $('mpSub'), 'textContent', sub);
+  // 핸드
+  const hs = $('hand').children;
+  for (let i = 0; i < 4; i++) {
+    const id = p.hand[i], c = CARD[id], cost = cardCost(g, 0, id, i);
+    const real = id === 'priori' ? CARD[g.lastSpell[0]] : null;
+    const html = `<span class="c">${cost > 50 ? '-' : cost}</span>${esc(c.name)}<span class="a">${c.type === 'spell' ? AIM_NAME[c.aim] : '소환'}${real ? ' · ' + esc(real.name) : ''}</span><span class="k">키 ${i + 1}</span>`;
+    setOnce('h' + i, hs[i], 'innerHTML', html);
+    hs[i].className = `hcard ${c.type === 'summon' ? 'summon' : ''} ${c.maple ? 'maple' : ''} ${cost > p.mp || !canCast(g, 0) ? 'no' : ''} ${UI.aim && UI.aim.slot === i ? 'aim' : ''} ${cost < c.mp ? 'cheap' : cost > c.mp && id !== 'priori' ? 'dear' : ''}`;
+  }
+  const cc = $('copyc');
+  if (p.copyCard) { cc.style.display = 'flex'; setOnce('cp', cc, 'innerHTML', `<span class="c">0</span>${esc(CARD[p.copyCard].name)}<span class="a">복제</span><span class="k">키 6</span>`); cc.className = `hcard ${UI.aim && UI.aim.slot === 'copy' ? 'aim' : ''}`; cc.style.display = 'flex'; }
+  else cc.style.display = 'none';
+  const nx = p.arti === 'diadem' ? p.queue.slice(0, 2) : p.queue.slice(0, 1);
+  setOnce('nx', $('next'), 'innerHTML', nx.map(id => `<div class="ncard">다음<b>${esc(CARD[id].name)}</b></div>`).join(''));
+  // 동료
+  setOnce('cd', $('compCd'), 'textContent', p.compCd > 0 ? Math.ceil(p.compCd) : '');
+  $('compCd').style.display = p.compCd > 0 ? 'grid' : 'none';
+  const lumiOk = p.comp !== 'luminous' || (p.light >= 2 && p.dark >= 2);
+  $('comp').classList.toggle('ready', p.compCd <= 0 && lumiOk);
+  setOnce('lumi', $('lumi'), 'innerHTML', p.comp === 'luminous' ? [0, 1].map(i => `<i class="${p.light > i ? 'l' : ''}"></i>`).join('') + [0, 1].map(i => `<i class="${p.dark > i ? 'd' : ''}"></i>`).join('') : '');
+  // 기물
+  const lit = (p.arti === 'stone' && p.stoneUsed) || (p.arti === 'cloak' && has(w, 'invis')) || (p.arti === 'elder' && p.elder) || (p.arti === 'grimoire' && p.grimoireT <= 0);
+  $('artiOrb').classList.toggle('lit', !!lit);
+  const timers = {locket: p.locketT, terror: p.terrorT, mark: p.markT, grimoire: p.grimoireT, diadem: p.diademT};
+  const tv = timers[p.arti]; setOnce('ao', $('artiOrb'), 'textContent', p.arti === 'elder' && !p.elder ? '빼앗김' : p.arti === 'stone' && p.stoneUsed ? '사용함' : tv > 0 ? Math.ceil(tv) + '초' : '기물');
+  // 상대 핸드 보기 (스네이프·루나)
+  const show2 = p.revealHandT > 0;
+  $('ophand').classList.toggle('on', show2);
+  if (show2) setOnce('oh', $('ophand'), 'innerHTML', '상대 핸드: ' + op.hand.map(id => `<span>${cardCost(g, 1, id, 0)} ${esc(CARD[id].name)}</span>`).join(''));
+}
+let toastT = 0;
+function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1200); }
+let bannerT = 0;
+function banner(a, b) { const t = $('banner'); t.innerHTML = `${esc(a)}<small>${esc(b)}</small>`; t.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => t.classList.remove('on'), 1600); }
+
+// ---- 일시정지 ----
+function togglePause() { const g = S.g; if (!g || g.over) return; g.paused = !g.paused; $('pause').classList.toggle('on', g.paused); held.clear(); }
+$('resume').onclick = togglePause;
+$('restart').onclick = () => { $('pause').classList.remove('on'); S.g.paused = false; S.g.over = true; cancelAnimationFrame(S.raf); startMatch(true); };
+$('quit').onclick = () => { $('pause').classList.remove('on'); cancelAnimationFrame(S.raf); S.g = null; show('lobby'); renderLobby(); };
+
+// ---- 결과 ----
+function showResult() {
+  const g = S.g; if (!g || !g.result || $('result').classList.contains('on')) return;
+  const r = g.result, me = g.players[0], op = g.players[1], w = g.wiz[0], f = g.wiz[1];
+  const win = r.winner === 0, draw = r.winner < 0;
+  $('resTitle').textContent = draw ? '무승부' : win ? '승리' : '패배';
+  $('resTitle').style.color = draw ? '#fff' : win ? 'var(--gold)' : '#ff9a8e';
+  const mm = Math.floor(r.time / 60), ss = Math.floor(r.time % 60);
+  $('resWhy').textContent = `${mm}:${String(ss).padStart(2, '0')}에 끝남 · ${r.time >= 180 ? '종반에 결판' : (draw ? '같은 순간 0' : (win ? '상대' : '내') + ' 체력 0')} · AI ${AI_LV[S.ai].name}`;
+  const row = (n, a, b) => `<tr><td>${n}</td><td>${a}</td><td>${b}</td></tr>`;
+  const cap = s => `${Math.round(s)}초`;
+  $('resTable').innerHTML = `<thead><tr><th></th><th>나</th><th>상대</th></tr></thead><tbody>` +
+    row('남은 체력', Math.max(0, Math.round(w.hp)), Math.max(0, Math.round(f.hp))) + row('준 피해', Math.round(me.stats.dmg), Math.round(op.stats.dmg)) + row('쓴 카드', me.stats.cards, op.stats.cards) +
+    row('쓴 MP', Math.round(me.stats.mpSpent), Math.round(op.stats.mpSpent)) + row('MP가 가득 찬 채 보낸 시간', cap(me.stats.capTime), cap(op.stats.capTime)) +
+    row('회복량', Math.round(me.stats.heal), Math.round(op.stats.heal)) + row('소환 횟수', me.stats.summons, op.stats.summons) + '</tbody>';
+  const exp = win ? 50 : 20;
+  $('resRew').innerHTML = `<div><b>+${exp}</b>카드 경험치 (${win ? '승리' : '참여'})</div><div><b>${win ? '+3' : '0'}</b>기숙사 점수 (랭크 기준)</div><div><b>${me.stats.cards}</b>장 사용</div>`;
+  const src = Object.entries(me.stats.bySrc).sort((a, b) => b[1] - a[1]).slice(0, 8); const mx = Math.max(1, ...src.map(s => s[1]));
+  $('resBars').innerHTML = src.length ? src.map(([k, v]) => `<div><span>${esc(k)}</span><i style="width:${v / mx * 100}%"></i><span>${Math.round(v)}</span></div>`).join('') : '<p style="color:var(--muted)">준 피해가 없어요</p>';
+  $('log').textContent = g.log.join('\n');
+  show('result');
+}
+$('again').onclick = () => startMatch(true);
+$('resDeck').onclick = () => openDeck();
+$('resLobby').onclick = () => { show('lobby'); renderLobby(); };
+$('copyLog').onclick = () => { const g = S.g; const txt = $('log').textContent; navigator.clipboard?.writeText(txt).then(() => toast('기록을 복사했어요'), () => toast('복사가 막혀 있어요. 기록을 직접 골라 복사해 주세요')); };
+
+renderLobby();
+window.DUEL = {S, UI, startMatch, beginBattle, showResult, held};
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>점성술 수업 프로토타입</title>
+<meta name="claude:search" content="점성술 수업 웹게임 프로토타입: 메이플스토리 × 해리 포터 콜라보 요일 수업(일요일). 트릴로니 교수의 3인 실시간 그림 맞히기. 돌아가며 수정 구슬에 예언(제시어)을 그리고 채팅으로 맞히며, 라운드마다 트릴로니가 그림을 엉터리 예언으로 풀이한다. 3라운드는 선이 흐려지는 흐린 수정 구슬, NPC 학생 라벤더·파르바티, 그림 평가와 예언 갤러리.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 북쪽 탑 꼭대기 점술 교실. 커튼과 촛불, 찻잔, 몽롱한 보랏빛 안개 속 수정 구슬
+COLOUR and TYPE: 짙은 자두색 방 + 반투명 보라 패널, 금색 강조, 메이플 제시어는 파란 바탕(기획서 표). Gaegu(손글씨) 제목·숫자 + Noto Sans KR
+LAYOUT: 1280×720 고정 무대를 화면에 맞춰 축소 (iframe에 그대로 넣기 위함)
+*/
+:root{--bg:#170c22;--panel:rgba(32,17,46,.82);--panel2:rgba(48,26,66,.9);--ink:#f4eefc;--muted:#c2b3d8;--line:rgba(244,238,252,.2);--gold:#e8c35a;--lilac:#b99ff0;--maple:#2f6fc6;--hp:#7d3a8c;--ok:#9be3a5;--danger:#ff7b6b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0c0612;color:var(--ink);font:16px/1.45 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.4}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#wrap{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:absolute;left:50%;top:50%;margin:-360px 0 0 -640px;width:1280px;height:720px;flex:none;transform-origin:center center;overflow:hidden;border-radius:6px;background:radial-gradient(120% 100% at 50% 20%,#3a2150 0%,#211230 55%,#130a1c 100%);box-shadow:0 20px 80px rgba(0,0,0,.6)}
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block}
+.hand{font-family:"Gaegu","Nanum Pen Script",cursive;font-weight:700;letter-spacing:.5px}
+.btn{background:linear-gradient(#4a2d62,#33204a);border:1px solid var(--line);border-radius:10px;padding:10px 18px;min-height:44px;font-weight:600;transition:transform .08s,border-color .15s}
+.btn:hover:not(:disabled){border-color:var(--ink)}.btn:active{transform:translateY(1px)}
+.btn.gold{background:linear-gradient(#f4d77e,#c49a37);color:#2b1e05;border-color:#ffe9a6}
+.btn.big{min-height:58px;font-size:22px}
+.btn.small{min-height:34px;padding:5px 11px;font-size:13.5px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:8px;padding:7px 12px;min-height:38px;font-size:14px}
+.seg button.on{border-color:var(--ink);background:rgba(244,238,252,.17);color:#fff}
+.seg.sm button{min-height:30px;padding:3px 9px;font-size:13px}
+.box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:rgba(14,7,22,.5)}
+.box h3,#students h3,#chat h3{margin:0 0 8px;font-size:15px;color:var(--gold);font-weight:700}
+.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.kbd{display:inline-block;border:1px solid #8c7aa3;border-bottom-width:3px;border-radius:6px;padding:0 5px;font-size:11.5px;color:#fff;background:#2e1d40;margin:0 1px;line-height:1.45;font-family:"Noto Sans KR",sans-serif;font-weight:600;letter-spacing:0}
+.tag{display:inline-block;border-radius:6px;padding:0 7px;font-size:12px;font-weight:700;line-height:20px;vertical-align:middle}
+.tag.hp{background:var(--hp);color:#fff}.tag.maple{background:var(--maple);color:#fff}
+.tag.d0{background:#3d7b4a;color:#fff}.tag.d1{background:#9a7a22;color:#fff}.tag.d2{background:#9b3b3b;color:#fff}
+
+/* 로비 */
+#lobby{padding:30px 46px;grid-template-columns:1.2fr .8fr;gap:30px}
+#lobby.on{display:grid}
+#lobby .lcol,#lobby .rcol{display:flex;flex-direction:column;gap:11px}
+#lobby h1{font-size:62px;line-height:1;margin:0;color:#fff}
+#lobby .sub{color:var(--muted);margin:0;font-size:14.5px}
+.hero{height:250px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#24132f}
+.hero canvas{width:100%;height:100%;display:block}
+.rules{margin:0;padding-left:18px;font-size:13.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.rules b{color:var(--ink)}
+details.test summary{cursor:pointer;color:var(--muted);font-size:14px}
+details.test label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;margin-top:8px;color:var(--muted)}
+details.test input[type=checkbox]{width:20px;height:20px}
+
+/* 게임 */
+#cv{position:absolute;inset:0;width:1280px;height:720px;display:block;touch-action:none}
+#hudTop{position:absolute;left:0;right:0;top:0;height:60px;display:grid;grid-template-columns:310px 1fr 310px;gap:30px;align-items:center;padding:0 20px;background:linear-gradient(rgba(23,12,34,.96),rgba(23,12,34,.75));border-bottom:1px solid var(--line)}
+#rndBox{display:flex;flex-direction:column;line-height:1.15}
+#rnd{font-size:26px;color:#fff}
+#drawerLbl{font-size:13.5px;color:var(--muted)}
+#timer{position:relative;height:22px;border-radius:11px;background:#120a1a;border:1px solid var(--line);overflow:hidden;text-align:center}
+#timer i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#8f6fd8,#d8c4ff)}
+#timer span{position:relative;font-size:13px;font-weight:700;color:#1d0f2c;line-height:20px}
+#timer.low i{background:var(--danger);animation:blink .5s steps(2) infinite}
+#timer.low span{color:#fff}
+#timer.pick i{background:linear-gradient(90deg,#c49a37,#f4d77e)}
+#timer.idle{opacity:.45}
+@keyframes blink{50%{opacity:.4}}
+#topRight{display:flex;justify-content:flex-end;align-items:center;gap:10px;font-size:13.5px;color:var(--muted)}
+#hintBox{position:absolute;left:340px;width:600px;top:64px;height:92px;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:none}
+#hintMain{font-size:46px;line-height:1;color:#fff;letter-spacing:8px;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+#hintMain.word{letter-spacing:2px;color:var(--gold)}
+#hintSub{font-size:13.5px;color:var(--muted);margin-top:4px}
+#students{position:absolute;left:16px;top:70px;width:318px;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.stu{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:7px 4px;border-top:1px solid rgba(244,238,252,.08)}
+.stu:first-child{border-top:0}
+.stu .tok{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 20px "Gaegu",cursive;color:#fff;border:3px solid}
+.stu .nm{font-weight:600;font-size:15px;line-height:1.2}
+.stu .nm small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.stu .st{display:inline-block;margin-top:3px;font-size:12px;border-radius:999px;padding:0 8px;background:rgba(255,255,255,.08);color:var(--muted)}
+.stu .st.draw{background:rgba(232,195,90,.22);color:#ffe7a0}
+.stu .st.ok{background:rgba(155,227,165,.2);color:var(--ok)}
+.stu .sc{font:700 34px "Gaegu",cursive;min-width:46px;text-align:right;transition:transform .2s,color .2s}
+.stu .sc.bump{transform:scale(1.35);color:var(--gold)}
+.stu.me .nm{color:#fff}
+#treBox{position:absolute;left:16px;top:352px;width:318px;height:210px;display:flex;align-items:flex-end}
+#treBubble{position:relative;width:100%;padding:12px 14px;border-radius:14px;background:rgba(250,244,255,.95);color:#2a173c;font-size:14.5px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.35);max-height:210px;overflow:hidden}
+#treBubble:after{content:"";position:absolute;left:38px;bottom:-12px;border:12px solid transparent;border-top-color:rgba(250,244,255,.95);border-bottom:0}
+#treBubble.reading{background:#fff7dc;border:2px solid var(--gold);font-size:15.5px}
+#treBubble.reading:after{border-top-color:#fff7dc}
+#treBubble b{color:#6b3d8f}
+#testBox{position:absolute;left:16px;top:664px;width:318px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 8px;border:1px dashed rgba(244,238,252,.3);border-radius:10px;background:rgba(10,5,16,.55)}
+#testBox>span{font-size:12px;color:var(--muted)}
+#testBox .btn.small{min-height:28px;padding:2px 8px;font-size:12.5px}
+#chat{position:absolute;right:16px;top:70px;width:318px;bottom:12px;display:flex;flex-direction:column;padding:10px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+#chatLog{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-size:14px;padding-right:4px;-webkit-user-select:text;user-select:text}
+.msg{line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.msg b{font-weight:700;margin-right:6px}
+.msg.sys{color:var(--muted);font-size:13px}
+.msg.sys.good{color:var(--ok)}
+.msg.sys.tre{color:#e2c9ff}
+.msg .near{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;border-radius:999px;padding:0 7px;background:var(--gold);color:#2b1e05}
+.msg .hid{letter-spacing:2px;color:var(--ok)}
+#chatForm{display:flex;gap:6px;margin-top:8px}
+#chatIn{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#160c20;color:var(--ink);padding:0 10px;font:inherit;font-size:15px;-webkit-user-select:text;user-select:text}
+#chatIn:disabled{opacity:.55}
+#tools,#guessBar{position:absolute;left:352px;width:576px;top:664px;height:46px;display:flex;align-items:center;justify-content:center;gap:12px}
+#tools .grp{display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.35)}
+.sw.on{border-color:#fff;box-shadow:0 0 0 3px rgba(232,195,90,.7)}
+.wd{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.05);display:grid;place-items:center}
+.wd i{display:block;border-radius:50%;background:var(--ink)}
+.wd.on{border-color:#fff;background:rgba(255,255,255,.18)}
+.tb{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:8px;padding:3px 9px;min-height:32px;font-size:13px}
+.tb.on{border-color:#fff;background:rgba(255,255,255,.2)}
+#guessBar{font-size:13.5px;color:var(--muted)}
+.inball{position:absolute;left:440px;width:400px;top:300px;text-align:center}
+.inball .big{font-size:30px;margin:0;color:#2a173c}
+#matchBox p,#waitBox p{color:#2a173c}
+#matchLeft{font-size:15px;margin:6px 0 12px}
+#waitText{font-size:28px;margin:0}
+#pickBox{left:420px;width:440px;top:262px}
+#pickTitle{margin:0 0 10px;color:#2a173c;font-weight:700}
+#pickBox .note{color:#4a3560}
+#pickCards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:12px;border:2px solid rgba(60,30,90,.25);background:rgba(255,255,255,.75);color:#2a173c;min-height:140px;justify-content:center;transition:transform .1s,border-color .1s}
+.card:hover{transform:translateY(-2px);border-color:#6b3d8f}
+.card .wname{font:700 24px "Gaegu",cursive;line-height:1.1}
+.card .wdesc{font-size:11.5px;color:#5b4870}
+.card.maple{background:rgba(214,232,255,.9)}
+#revealBox{position:absolute;left:430px;width:420px;top:448px;padding:10px 14px;border-radius:14px;background:rgba(22,11,32,.9);border:1px solid var(--gold);text-align:center}
+#revWord{font-size:34px;line-height:1.1;color:var(--gold)}
+#revList{font-size:14px;margin:6px 0 4px;display:flex;flex-direction:column;gap:2px}
+#revList .pos{color:var(--ok)}
+#revNext{font-size:12.5px;color:var(--muted)}
+#banner{position:absolute;left:340px;width:600px;top:330px;text-align:center;font-size:40px;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 24px rgba(40,10,60,.8);opacity:0;pointer-events:none;transition:opacity .25s}
+#banner.on{opacity:1}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,3,14,.66);z-index:20}
+.overlay[hidden]{display:none}
+.overlay>.box{background:#22132f;text-align:center;min-width:320px}
+.overlay h2{margin:0 0 6px;font-size:36px}
+#focusHint{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);background:rgba(0,0,0,.78);padding:8px 16px;border-radius:999px;font-size:14px;z-index:5}
+
+/* 결과 */
+#result{padding:30px 46px;grid-template-columns:1fr 1fr;gap:30px}
+#result.on{display:grid}
+.rleft,.rright{display:flex;flex-direction:column;gap:12px}
+#resHead{display:flex;gap:20px;align-items:center}
+#resGrade{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;font-size:84px;line-height:1;color:#2b1e05;background:radial-gradient(circle at 35% 30%,#fff2bf,#e8c35a 55%,#a77a1c);box-shadow:0 0 30px rgba(232,195,90,.35)}
+#resGradeName{font-size:40px;line-height:1.1;color:#fff}
+#resScore{font-size:18px}
+#resScore b{font:700 34px "Gaegu",cursive;color:var(--gold)}
+#resTable{border-collapse:collapse;width:100%;font-size:14px}
+#resTable th,#resTable td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+#resTable th{color:var(--muted);font-weight:600;font-size:13px}
+#resTable td:last-child,#resTable th:last-child{text-align:right}
+#resTable tr.tot td{font-weight:700;color:#fff;border-bottom:0;font-size:16px}
+#resOthers{font-size:14px;color:var(--muted)}
+#resOthers b{color:var(--ink)}
+#resReward{font-size:14px;display:flex;flex-direction:column;gap:4px}
+#rateCards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.rc{display:flex;flex-direction:column;gap:5px;align-items:center;text-align:center;font-size:12.5px}
+.rc canvas{width:170px;height:170px;border-radius:50%;background:#201030}
+.rc .cap{color:var(--muted);line-height:1.3}
+.rc .cap b{color:var(--ink);font-size:14px}
+.rc .rb{display:flex;gap:5px}
+.rc .rb button{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;padding:3px 10px;min-height:32px;font-size:12.5px}
+.rc .rb button.on{border-color:var(--gold);background:rgba(232,195,90,.25);color:#fff}
+.rc .got{color:var(--muted);min-height:32px}
+/* 갤러리 */
+#gallery .gbox{width:1140px;max-height:680px;background:#1d0f29;border:1px solid var(--line);border-radius:16px;padding:16px 20px;overflow:auto}
+.ghead{display:flex;justify-content:space-between;align-items:center}
+#galWall{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:12px;padding:14px;border-radius:12px;background:repeating-linear-gradient(90deg,#3a2033 0 36px,#341c2e 36px 72px)}
+.frame{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border-radius:8px;background:linear-gradient(#b48a3c,#7d5a20);box-shadow:0 6px 14px rgba(0,0,0,.45);color:#2b1e05;font-size:12px;text-align:center}
+.frame canvas{width:180px;height:180px;border-radius:6px;background:#1d0f29}
+.frame b{font-size:14px}
+.frame.mine{outline:3px solid #fff2bf}
+.frame.empty{background:rgba(255,255,255,.06);box-shadow:none;color:var(--muted);height:244px;justify-content:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+
+<section id="lobby" class="screen on">
+  <div class="lcol">
+    <h1 class="hand">점성술 수업</h1>
+    <p class="sub">메이플스토리 × 해리 포터 · 트릴로니 교수의 그림 맞히기 · 3명이 돌아가며 수정 구슬에 예언을 그려요 · 게임성 검증용 프로토타입</p>
+    <div class="hero"><canvas id="heroCv" width="680" height="250"></canvas></div>
+    <div class="box">
+      <h3>규칙 한눈에</h3>
+      <ul class="rules">
+        <li>3라운드, 한 사람씩 돌아가며 <b>예언자</b>. 예언자는 제시어 3개(쉬움·보통·어려움) 중 하나를 10초 안에 골라 60초 동안 그려요.</li>
+        <li>나머지 두 사람은 채팅으로 답을 써요. 글자 수만큼 빈칸이 보이고, 30초가 지나면 첫 글자가 열려요.</li>
+        <li>점수: 첫 번째로 맞히면 10점, 두 번째 6점 (첫 글자가 열린 뒤엔 2점 덜). 예언자는 맞힌 사람마다 5점. 최고 30점.</li>
+        <li>구슬에 글자나 숫자를 쓰면 안 돼요. 3라운드는 흐린 수정 구슬: 선이 5초 뒤 안개 속으로 사라져요.</li>
+        <li>라운드가 끝나면 트릴로니 교수가 그림을 엉터리 예언으로 풀이해요. 끝나면 서로의 그림에 표시를 남겨 예언 갤러리에 걸어요.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="rcol">
+    <div class="box"><h3>오늘 듣는 수업</h3><div class="seg" id="daySeg"></div><p class="note" id="dayNote"></p></div>
+    <div class="box"><h3>내 기숙사</h3><div class="seg" id="houseSeg"></div></div>
+    <div class="box"><h3>함께하는 학생</h3><p class="note">프로토는 혼자 매칭만 돼요. 60초 안에 3명이 모이지 않은 것으로 치고 NPC 학생 <b>라벤더 브라운</b>과 <b>파르바티 파틸</b>이 빈자리를 채워요.</p></div>
+    <button class="btn gold big" id="startBtn">수업 들어가기</button>
+    <button class="btn" id="galleryBtn">이번 주 예언 갤러리 보기</button>
+    <details class="box test"><summary>테스트 설정</summary>
+      <label>게임 속도 <span class="seg sm" id="speedSeg"></span></label>
+      <label>NPC 눈치 (내가 그릴 때 맞히는 빠르기) <span class="seg sm" id="npcSeg"></span></label>
+      <label>매칭 기다리기 <span class="seg sm" id="waitSeg"></span></label>
+      <label>3라운드 흐린 수정 구슬 <input type="checkbox" id="fogChk" checked></label>
+      <label>게임 안 테스트 버튼 (맞았다고 치기 등) <input type="checkbox" id="testChk" checked></label>
+    </details>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <canvas id="cv"></canvas>
+  <div id="hudTop">
+    <div id="rndBox"><b id="rnd" class="hand">1 / 3 라운드</b><span id="drawerLbl"></span></div>
+    <div id="timer"><i></i><span>60</span></div>
+    <div id="topRight"><span id="classLbl"></span><button class="btn small" id="pauseBtn">일시정지 <span class="kbd">Esc</span></button></div>
+  </div>
+  <div id="hintBox"><div id="hintMain" class="hand"></div><div id="hintSub"></div></div>
+  <div id="students"><h3>학생</h3><div id="stuList"></div></div>
+  <div id="treBox"><div id="treBubble"></div></div>
+  <div id="testBox"><span>테스트</span><button class="btn small" id="tCorrect">맞았다고 치기</button><button class="btn small" id="tReport">신고 받기</button><button class="btn small" id="tSkip">라운드 끝내기</button></div>
+  <div id="chat">
+    <h3>답 채팅</h3>
+    <div id="chatLog"></div>
+    <form id="chatForm" autocomplete="off"><input id="chatIn" maxlength="24" placeholder="답을 쓰고 Enter"><button class="btn small" id="chatSend">보내기</button></form>
+  </div>
+  <div id="tools">
+    <div class="grp" id="colorBtns"></div>
+    <div class="grp" id="widthBtns"></div>
+    <div class="grp"><button class="tb" id="eraserBtn" title="지우개 (E)">지우개 <span class="kbd">E</span></button><button class="tb" id="clearBtn" title="다 지우기 (Delete)">다 지우기 <span class="kbd">Del</span></button></div>
+  </div>
+  <div id="guessBar"><span id="guessTip">채팅으로 답을 써요. 아무 키나 누르면 입력칸으로 가요</span><button class="btn small" id="reportBtn">글자·숫자 신고</button></div>
+  <div id="matchBox" class="inball" hidden><p class="hand big">같이 들을 학생을 찾는 중…</p><p id="matchLeft"></p><button class="btn small" id="matchSkip">기다리지 않고 NPC로 채우기</button></div>
+  <div id="pickBox" class="inball" hidden><p id="pickTitle"></p><div id="pickCards"></div><p class="note">숫자 키 <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> 또는 클릭 · 10초 안에 안 고르면 무작위</p></div>
+  <div id="waitBox" class="inball" hidden><p id="waitText" class="hand"></p></div>
+  <div id="revealBox" hidden><div id="revWord" class="hand"></div><div id="revList"></div><div id="revNext"></div></div>
+  <div id="banner" class="hand"></div>
+  <div id="pause" class="overlay" hidden><div class="box"><h2 class="hand">일시정지</h2><p class="note">수업 시간도 멈춰요 (프로토 전용)</p><div class="row"><button class="btn gold" id="resumeBtn">계속하기</button><button class="btn" id="quitBtn">나가기</button></div></div></div>
+  <div id="focusHint" hidden>화면을 한 번 클릭하면 키보드로 조작할 수 있어요</div>
+</section>
+
+<section id="result" class="screen">
+  <div class="rleft">
+    <div id="resHead"><div id="resGrade" class="hand"></div><div><div id="resGradeName" class="hand"></div><div id="resScore"></div><div class="note" id="resScale"></div></div></div>
+    <table id="resTable"></table>
+    <div id="resOthers"></div>
+    <div class="box"><h3>보상</h3><div id="resReward"></div></div>
+  </div>
+  <div class="rright">
+    <div class="box"><h3>그림 평가</h3><p class="note">함께한 사람의 그림에 '잘 그린'·'재미있는' 표시를 남겨요. 많이 받은 그림은 점술 교실 벽의 예언 갤러리에 걸려요.</p><div id="rateCards"></div></div>
+    <div class="row"><button class="btn" id="resGallery">예언 갤러리 보기</button><button class="btn gold" id="againBtn">다시 하기</button><button class="btn" id="exitBtn">나가기</button></div>
+  </div>
+</section>
+
+<div id="gallery" class="overlay" hidden><div class="gbox"><div class="ghead"><h2 class="hand">이번 주 예언 갤러리</h2><button class="btn small" id="galClose">닫기 <span class="kbd">Esc</span></button></div><p class="note" id="galNote"></p><div id="galWall"></div></div></div>
+
+</div></div>
+
+<script>
+"use strict";
+{
+// ===== 수치와 데이터 (기획서 점성술 수업. 수치가 없는 곳은 프로토 가안) =====
+const CFG = {
+  rounds: 3,          // 3명이 한 번씩 예언자
+  pickTime: 10,       // 제시어 고르기 (안 고르면 무작위)
+  drawTime: 60,       // 그리기
+  revealTime: 10,     // 정답 공개와 트릴로니의 풀이
+  revealAllTime: 3,   // 두 사람 모두 맞혀 끝난 라운드는 풀이를 짧게 하고 바로 다음 차례로
+  hintAt: 30,         // 30초가 지나면 첫 글자가 열림
+  npcGateAt: 45,      // NPC는 사람 학생이 맞힌 뒤나 45초가 지난 뒤에 맞힘
+  fogRound: 3,        // 흐린 수정 구슬 (3라운드만, 기획서 가안)
+  fogDelay: 5,        // 선이 5초 뒤 흐려짐
+  fogFade: 1.5,       // 흐려지는 데 걸리는 시간 (프로토 가안)
+  fogLeft: 0.05,      // 다 흐려진 선이 남는 정도 (프로토 가안)
+  matchWait: 60,      // 60초 안에 3명이 모이지 않으면 NPC가 빈자리를 채움
+  pts: { first: 10, second: 6, hintPenalty: 2, drawerPer: 5 },
+  maxScore: 30,
+};
+
+// 성적 (점수 기준, 요일 수업 성적표와 같은 보상)
+const GRADES = [
+  { g: 'O', name: '우수', min: 26, house: 50, coin: 30 },
+  { g: 'E', name: '기대 이상', min: 20, house: 40, coin: 25 },
+  { g: 'A', name: '합격', min: 14, house: 30, coin: 20 },
+  { g: 'P', name: '미흡', min: 8, house: 20, coin: 15 },
+  { g: 'D', name: '형편없음', min: 1, house: 10, coin: 15 },
+  { g: 'T', name: '트롤', min: 0, house: 5, coin: 15 },
+];
+
+const HOUSES = [
+  { id: 'g', name: '그리핀도르', c1: '#a8322d', c2: '#e3b341' },
+  { id: 's', name: '슬리데린', c1: '#2f6b46', c2: '#c9ced6' },
+  { id: 'r', name: '래번클로', c1: '#2d4f9e', c2: '#b9884a' },
+  { id: 'h', name: '후플푸프', c1: '#d9a630', c2: '#2b2622' },
+];
+
+// 그리기 도구: 굵기 3단계, 색 4개(남보라·찻잎 갈색·금색·연보라), 지우개, 다 지우기
+// 굵기는 수정 구슬 반지름을 1로 본 값
+const PEN = {
+  colors: [
+    { id: 'navy', name: '남보라', hex: '#3b2c7e' },
+    { id: 'tea', name: '찻잎 갈색', hex: '#7b4a22' },
+    { id: 'gold', name: '금색', hex: '#c38f12' },
+    { id: 'lilac', name: '연보라', hex: '#9f82d6' },
+  ],
+  widths: [0.014, 0.028, 0.052],
+  widthNames: ['가늘게', '보통', '굵게'],
+  eraser: 0.09,
+};
+
+const FIELDS = { hp: '해리 포터', maple: '메이플' };
+const DIFFS = ['쉬움', '보통', '어려움'];
+
+// ---- NPC가 재생하는 그림 (좌표 -100~100, 아래가 +y). 저작권 캐릭터 모양 대신 단순한 도형과 힌트 그림 ----
+const DR = {
+  arc(cx, cy, rx, ry, a0, a1, n) { n = n || Math.max(8, Math.round(Math.abs(a1 - a0) / (Math.PI * 2) * 36)); const p = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p; },
+  circ(cx, cy, r) { return DR.arc(cx, cy, r, r, -Math.PI / 2, Math.PI * 1.5); },
+  ell(cx, cy, rx, ry) { return DR.arc(cx, cy, rx, ry, Math.PI, Math.PI * 3); },
+  star(cx, cy, r1, r2, n = 5) { const p = []; for (let i = 0; i <= n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, r = i % 2 ? r2 : r1; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; },
+  spiral(cx, cy, r0, r1, turns) { const p = [], n = Math.round(turns * 30); for (let i = 0; i <= n; i++) { const k = i / n, a = k * turns * Math.PI * 2, r = r0 + (r1 - r0) * k; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; },
+  mx(pts) { return pts.map(([x, y]) => [-x, y]); },
+  dashes(pts, on, off) { const out = []; let cur = [pts[0]], acc = 0, drawing = true; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; const L = Math.hypot(x1 - x0, y1 - y0); let s = 0; while (s < L) { const lim = drawing ? on : off; const step = Math.min(L - s, lim - acc); s += step; acc += step; const q = [x0 + (x1 - x0) * s / L, y0 + (y1 - y0) * s / L]; if (drawing) cur.push(q); if (acc >= lim - 1e-6) { if (drawing && cur.length > 1) out.push(cur); drawing = !drawing; acc = 0; cur = [q]; } } } if (drawing && cur.length > 1) out.push(cur); return out; },
+  cross(x, y, r) { return [[[x - r, y], [x + r, y]], [[x, y - r], [x, y + r]]]; },
+};
+// 획: { c: 색 번호, w: 굵기 번호, p: 점 목록 }
+const S = (c, w, p) => ({ c, w, p });
+const SS = (c, w, list) => list.map(p => S(c, w, p));
+
+const WORDS = [
+  // ---- 해리 포터 ----
+  { id: 'broom', w: '빗자루', field: 'hp', diff: 0, clear: 1, close: ['막대기', '청소', '빗', '님부스'],
+    draw: () => [S(1, 1, [[-75, -70], [30, 35]]), S(0, 2, [[20, 41], [36, 25]]),
+      ...SS(2, 1, [[[32, 37], [52, 96]], [[35, 36], [72, 90]], [[37, 34], [88, 76]], [[38, 31], [96, 56]], [[30, 40], [36, 98]]]),
+      S(2, 0, DR.arc(38, 38, 62, 62, 0.35, 1.3))] ,
+    lines: ['!구슬 속에 길쭉한 무언가가 보이는군요. 멀리 떠나게 될 징조예요…', '먼지를 쓸어 내는 모양이에요. 곧 묵은 고민이 깨끗이 치워지겠군요.'] },
+  { id: 'owl', w: '부엉이', field: 'hp', diff: 0, clear: 1, close: ['올빼미', '새', '헤드위그'],
+    draw: () => [S(1, 2, [[-72, 84], [72, 84]]), S(0, 1, DR.ell(0, 15, 48, 62)), S(0, 1, DR.circ(-19, -12, 15)), S(0, 1, DR.circ(19, -12, 15)),
+      S(2, 2, DR.circ(-17, -10, 4)), S(2, 2, DR.circ(17, -10, 4)), S(2, 1, [[-6, 4], [0, 16], [6, 4], [-6, 4]]),
+      S(0, 1, [[-34, -38], [-42, -64], [-20, -46]]), S(0, 1, [[34, -38], [42, -64], [20, -46]]),
+      S(0, 1, [[-42, 0], [-30, 30], [-38, 56]]), S(0, 1, [[42, 0], [30, 30], [38, 56]]),
+      S(1, 0, [[-14, 32], [-7, 38], [0, 32], [7, 38], [14, 32]]), S(2, 1, [[-20, 76], [-12, 86], [-6, 76]]), S(2, 1, [[6, 76], [12, 86], [20, 76]])],
+    lines: ['둥근 두 눈이 나를 보고 있어요… 곧 반가운 편지가 날아오겠군요.', '밤에 깨어 있는 새… 이번 주엔 늦게 자게 될 운명이에요.'] },
+  { id: 'wand', w: '지팡이', field: 'hp', diff: 0, clear: 1, close: ['막대기', '마법봉', '요술봉', '나뭇가지'],
+    draw: () => [S(1, 1, [[-62, 70], [40, -40]]), S(0, 2, [[-64, 72], [-42, 48]]), S(0, 0, [[-48, 44], [-36, 56]]),
+      S(2, 1, DR.star(52, -54, 22, 9)), ...SS(3, 0, [...DR.cross(78, -18, 7), ...DR.cross(18, -82, 6), ...DR.cross(84, -80, 5)]),
+      S(3, 0, [[30, -30], [58, -10], [80, 4]])],
+    lines: ['곧게 뻗은 선… 당신의 주문이 드디어 제대로 나갈 날이 와요. 아마도요.', '끝에서 별이 튀는군요. 무언가를 실수로 터뜨리게 될 거예요.'] },
+  { id: 'hat', w: '분류 모자', field: 'hp', diff: 1, clear: 0.9, close: ['모자', '마법사 모자', '고깔', '고깔모자', '마녀 모자'],
+    draw: () => [S(1, 1, DR.ell(0, 58, 82, 16)),
+      S(1, 1, [[-48, 52], [-40, 10], [-28, -30], [-10, -62], [8, -82], [30, -78], [40, -66], [28, -62], [18, -50], [24, -20], [36, 20], [48, 52]]),
+      S(0, 1, [[-24, 22], [-12, 30], [0, 24], [12, 32], [24, 24]]), S(1, 0, [[-30, 4], [-14, 0], [2, 6]]),
+      S(3, 0, [[-32, 40], [-18, 36], [-16, 46], [-30, 48], [-32, 40]]), S(1, 0, [[-6, -40], [6, -34]])],
+    lines: ['커다란 고깔이… 누군가 당신의 속마음을 읽으려 해요.', '구겨진 주름 사이로 목소리가 들려요. 큰 선택이 다가와요.'] },
+  { id: 'snitch', w: '골든 스니치', field: 'hp', diff: 1, clear: 0.95, close: ['스니치', '공', '날개 달린 공', '금빛 공'],
+    draw: () => {
+      const wing = [[-22, -6], [-48, -30], [-88, -38], [-70, -20], [-94, -14], [-64, -2], [-24, 4]];
+      return [S(2, 2, DR.circ(0, 0, 22)), S(2, 0, DR.arc(0, 0, 22, 8, 0, Math.PI)), S(0, 1, wing), S(0, 1, DR.mx(wing)),
+        S(0, 0, [[-30, -10], [-66, -22]]), S(0, 0, [[30, -10], [66, -22]]), S(3, 0, [[-66, 42], [-30, 42]]), S(3, 0, [[-76, 56], [-44, 56]])];
+    },
+    lines: ['작고 빠른 금빛… 행운이 손끝을 스쳐 지나가겠군요. 잡을 수 있을지는…', '날개 달린 공이에요. 쫓던 것이 오늘은 도망가겠어요.'] },
+  { id: 'train', w: '호그와트 급행열차', field: 'hp', diff: 1, clear: 0.9, close: ['기차', '열차', '급행열차', '증기기관차', '기관차'],
+    draw: () => [S(0, 1, [[-80, -5], [20, -5], [20, 40], [-80, 40], [-80, -5]]), S(0, 1, [[20, -40], [62, -40], [62, 40], [20, 40]]), S(0, 2, [[14, -44], [68, -44]]),
+      S(2, 0, [[30, -30], [52, -30], [52, -8], [30, -8], [30, -30]]), S(0, 1, [[-62, -5], [-64, -30], [-50, -30], [-52, -5]]), S(0, 2, [[-68, -32], [-46, -32]]),
+      S(2, 1, [[-80, 10], [20, 10]]), S(0, 1, [[-80, 40], [-94, 54], [-80, 54]]),
+      S(1, 1, DR.circ(-58, 50, 11)), S(1, 1, DR.circ(-22, 50, 11)), S(1, 1, DR.circ(40, 50, 11)), S(1, 0, [[-98, 64], [98, 64]]),
+      S(3, 1, DR.circ(-48, -50, 10)), S(3, 1, DR.circ(-28, -66, 13)), S(3, 1, DR.circ(-2, -80, 16))],
+    lines: ['연기를 뿜으며 달려가는군요. 곧 긴 여행이… 아니면 지각이 기다려요.', '바퀴가 셋… 세 번의 기회가 지나갈 거예요.'] },
+  { id: 'grim', w: '그림', desc: '죽음을 알리는 검은 개', field: 'hp', diff: 2, clear: 0.7, close: ['개', '검은 개', '검은개', '흉조', '죽음', '찻잔', '강아지', '늑대'],
+    draw: () => [S(1, 1, DR.ell(0, 0, 62, 12)), S(1, 1, [[-62, 0], [-56, 34], [-40, 54], [0, 64], [40, 54], [56, 34], [62, 0]]),
+      S(1, 1, DR.arc(66, 20, 14, 16, -Math.PI / 2, Math.PI / 2)), S(1, 0, DR.ell(0, 70, 84, 12)),
+      S(3, 0, [[-18, -8], [-26, -20], [-16, -30]]), S(3, 0, [[10, -8], [4, -20], [14, -30]]),
+      S(0, 2, DR.ell(0, -52, 32, 12)), S(0, 2, DR.circ(38, -66, 11)), S(0, 1, [[46, -64], [60, -61], [48, -57]]), S(0, 1, [[33, -74], [36, -88], [42, -75]]),
+      ...SS(0, 1, [[[-22, -42], [-24, -26]], [[-10, -42], [-10, -26]], [[14, -42], [14, -26]], [[26, -42], [28, -26]]]), S(0, 1, [[-32, -54], [-46, -68], [-54, -62]]),
+      S(0, 0, [[-24, -54], [20, -54]]), S(0, 0, [[-20, -48], [18, -48]])],
+    lines: ['!아, 이건… 아니에요, 차마 말할 수가 없군요.', '!찻잔 위로 검은 개가… 오, 불쌍한 아이. 부디 조심하세요. 정말로요.'] },
+  { id: 'turner', w: '타임 터너', field: 'hp', diff: 2, clear: 0.8, close: ['모래시계', '목걸이', '시계', '시간'],
+    draw: () => [S(2, 1, DR.circ(0, 6, 58)), S(2, 0, DR.circ(0, 6, 50)), S(0, 1, [[-24, -30], [24, -30], [0, 6], [24, 42], [-24, 42], [0, 6], [-24, -30]]),
+      S(1, 2, [[-30, -33], [30, -33]]), S(1, 2, [[-30, 45], [30, 45]]), S(2, 0, [[0, 8], [0, 26]]), S(2, 1, [[-12, 38], [0, 28], [12, 38]]),
+      S(1, 0, DR.circ(0, -60, 5)), S(1, 0, DR.circ(0, -73, 5)), S(1, 0, DR.circ(0, -86, 5)), S(0, 1, DR.circ(-58, 6, 4)), S(0, 1, DR.circ(58, 6, 4))],
+    lines: ['모래가 흐르는 모양이에요. 시간이 모자라… 아니, 남아돌게 될지도.', '둥근 고리 속 모래시계… 같은 하루를 두 번 살게 될 징조예요.'] },
+  { id: 'cloak', w: '투명 망토', field: 'hp', diff: 2, clear: 0.75, close: ['망토', '유령', '귀신', '투명인간', '외투'],
+    draw: () => [...SS(3, 1, DR.dashes([[-10, -80], [-30, -70], [-38, -48], [-36, -26], [-50, 0], [-62, 40], [-70, 72], [-40, 66], [-14, 74], [12, 66], [40, 74], [68, 68], [60, 36], [46, 0], [34, -26], [36, -48], [28, -70], [10, -80], [-10, -80]], 12, 8)),
+      ...SS(3, 0, DR.dashes(DR.ell(0, -50, 16, 20), 8, 6)), S(1, 2, DR.ell(-18, 86, 12, 5)), S(1, 2, DR.ell(18, 86, 12, 5)),
+      ...SS(2, 0, [...DR.cross(-74, -24, 7), ...DR.cross(72, -44, 7), ...DR.cross(2, 14, 6)])],
+    lines: ['보이지 않는 것이 보이는군요. 누군가 당신 곁에 몰래 있어요…', '텅 빈 망토 아래 신발만… 숨기려던 일이 들통나겠어요.'] },
+  // ---- 메이플 ----
+  { id: 'snail', w: '달팽이', field: 'maple', diff: 0, clear: 1, close: ['소라', '고둥', '조개', '민달팽이'],
+    draw: () => [S(1, 1, DR.spiral(14, -8, 3, 44, 2.6)), S(1, 1, DR.circ(14, -8, 46)),
+      S(0, 1, [[-70, 46], [62, 46], [72, 40], [56, 36]]), S(0, 1, [[-70, 46], [-80, 30], [-74, 12], [-60, 12], [-52, 30], [-34, 38]]),
+      S(0, 0, [[-72, 14], [-84, -14]]), S(0, 0, [[-62, 12], [-60, -18]]), S(0, 2, DR.circ(-84, -16, 3)), S(0, 2, DR.circ(-60, -20, 3)),
+      ...SS(3, 0, DR.dashes([[64, 56], [98, 56]], 8, 6))],
+    lines: ['!느리지만 끝내 닿는 운명… 오늘 숙제는 늦게 내게 되겠군요.', '등에 집을 진 모습… 이번 주엔 방에서 나오기 싫어지겠어요.'] },
+  { id: 'leaf', w: '단풍잎', field: 'maple', diff: 0, clear: 1, close: ['잎', '나뭇잎', '메이플', '낙엽', '단풍'],
+    draw: () => [S(2, 1, [[0, -90], [12, -58], [30, -66], [24, -34], [58, -46], [50, -20], [88, -16], [60, 6], [70, 24], [30, 20], [34, 48], [6, 30], [0, 60], [-6, 30], [-34, 48], [-30, 20], [-70, 24], [-60, 6], [-88, -16], [-50, -20], [-58, -46], [-24, -34], [-30, -66], [-12, -58], [0, -90]]),
+      S(1, 1, [[0, 60], [4, 94]]), ...SS(1, 0, [[[0, 50], [0, -70]], [[0, 20], [54, -34]], [[0, 20], [-54, -34]], [[0, 32], [58, 14]], [[0, 32], [-58, 14]]])],
+    lines: ['붉게 물든 잎… 계절이 바뀌듯 마음도 바뀔 거예요.', '다섯 갈래로 갈라진 길… 어느 길이든 결국 숙제로 이어져요.'] },
+  { id: 'potion', w: '포션', field: 'maple', diff: 0, clear: 1, close: ['물약', '병', '약', '플라스크', '약병'],
+    draw: () => [S(0, 1, [[-14, -48], [-14, -10], ...DR.arc(0, 30, 46, 46, Math.PI * 1.32, -Math.PI * 0.32), [14, -10], [14, -48]]),
+      S(1, 2, [[-18, -48], [18, -48], [16, -64], [-16, -64], [-18, -48]]), S(3, 1, [[-40, 14], [-26, 8], [-12, 14], [2, 8], [16, 14], [30, 8], [42, 14]]),
+      S(3, 0, DR.circ(-10, 40, 6)), S(3, 0, DR.circ(12, 30, 4)), S(3, 0, DR.circ(4, 56, 5)), S(2, 1, DR.star(52, -40, 12, 5))],
+    lines: ['병 속에서 거품이 일어요. 마시기 전에 꼭 라벨을 확인하세요.', '찰랑이는 물약… 기운이 솟거나, 배탈이 나거나 둘 중 하나예요.'] },
+  { id: 'omush', w: '주황버섯', field: 'maple', diff: 1, clear: 0.85, close: ['버섯', '독버섯', '송이', '머쉬맘'],
+    draw: () => [S(2, 2, [...DR.arc(0, 0, 70, 56, Math.PI, Math.PI * 2), [-70, 0]]), S(1, 1, DR.circ(-30, -26, 9)), S(1, 1, DR.circ(8, -38, 11)), S(1, 1, DR.circ(38, -16, 8)),
+      S(1, 1, [[-26, 0], [-30, 50], [-24, 62], [24, 62], [30, 50], [26, 0]]), ...SS(2, 0, [[[-50, -10], [-36, -36]], [[18, -12], [30, -30]]]),
+      S(3, 0, [[-56, 82], [-46, 74], [-36, 82]]), S(3, 0, [[36, 82], [46, 74], [56, 82]])],
+    lines: ['통통 튀는 버섯 갓… 가벼운 발걸음으로 하루를 시작하겠군요.', '버섯이 자라는 모양이에요. 눅눅한 곳을 조심하세요.'] },
+  { id: 'slime', w: '슬라임', field: 'maple', diff: 1, clear: 0.7, close: ['젤리', '물방울', '푸딩', '방울', '끈끈이'],
+    draw: () => [S(0, 1, [[-60, 50], [-64, 20], [-50, -10], [-26, -40], [0, -62], [26, -40], [50, -10], [64, 20], [60, 50], [-60, 50]]),
+      S(3, 2, [[-34, -6], [-22, -26]]), S(1, 0, [[-90, 66], [90, 66]]), S(3, 1, DR.circ(-78, -30, 6)), S(3, 1, DR.circ(80, -12, 5)),
+      ...SS(0, 0, [[[-40, -84], [-30, -72]], [[0, -94], [0, -78]], [[40, -84], [30, -72]]]), S(3, 0, DR.arc(-88, 40, 16, 30, Math.PI * 1.1, Math.PI * 1.6))],
+    lines: ['말랑한 덩어리가 튀어 오르는군요. 쉽게 넘어지지만 쉽게 일어날 거예요.', '끈적한 기운… 누군가와 쉽게 떨어지지 않는 인연이 생겨요.'] },
+  { id: 'rpig', w: '리본돼지', field: 'maple', diff: 1, clear: 0.85, close: ['돼지', '리본', '아기돼지', '멧돼지', '핑크빈'],
+    draw: () => [S(1, 1, DR.circ(0, 12, 58)), S(1, 1, DR.ell(0, 28, 22, 15)), S(1, 2, DR.circ(-8, 28, 3)), S(1, 2, DR.circ(8, 28, 3)),
+      S(0, 2, DR.circ(-22, -4, 3)), S(0, 2, DR.circ(22, -4, 3)), S(1, 1, [[-40, -32], [-52, -60], [-22, -46]]), S(1, 1, [[40, -32], [52, -60], [22, -46]]),
+      S(3, 2, [[30, -54], [10, -78], [4, -56], [30, -54], [52, -80], [60, -58], [30, -54]]), S(3, 1, [[30, -52], [22, -36]]), S(3, 1, [[30, -52], [40, -36]])],
+    lines: ['리본을 단 무언가가… 예쁘게 차려입을 일이 생기겠군요.', '복스러운 얼굴이에요. 오늘 저녁은 배불리 먹겠어요.'] },
+  { id: 'mmom', w: '머쉬맘', field: 'maple', diff: 2, clear: 0.75, close: ['버섯', '주황버섯', '엄마 버섯', '왕버섯', '버섯 엄마', '큰 버섯'],
+    draw: () => [S(2, 2, [...DR.arc(-10, 0, 72, 60, Math.PI, Math.PI * 2), [-82, 0]]), S(1, 1, DR.circ(-40, -28, 10)), S(1, 1, DR.circ(0, -40, 12)), S(1, 1, DR.circ(30, -20, 9)),
+      S(1, 1, [[-40, 0], [-44, 56], [-36, 70], [16, 70], [24, 56], [20, 0]]),
+      S(2, 1, [[-34, -60], [-30, -88], [-18, -70], [-8, -94], [4, -70], [16, -88], [20, -60], [-34, -60]]),
+      S(2, 1, [...DR.arc(74, 48, 22, 18, Math.PI, Math.PI * 2), [52, 48]]), S(1, 0, [[66, 48], [66, 70], [82, 70], [82, 48]]),
+      S(3, 1, [[62, 22], [52, 12], [50, 5], [54, 0], [59, 1], [62, 6], [65, 1], [70, 0], [74, 5], [72, 12], [62, 22]])],
+    lines: ['왕관을 쓴 커다란 그림자… 누군가 당신을 품어 주려 하는군요.', '큰 버섯 곁에 작은 버섯… 어른의 잔소리를 듣게 될 거예요.'] },
+  { id: 'zakum', w: '자쿰', field: 'maple', diff: 2, clear: 0.65, close: ['석상', '동상', '돌기둥', '토템', '천수관음'],
+    draw: () => {
+      const arms = [[[-26, -50], [-70, -82]], [[-27, -25], [-84, -38]], [[-28, 0], [-82, 10]], [[-29, 22], [-68, 52]]];
+      return [S(1, 1, [[-24, -80], [24, -80], [30, 60], [-30, 60], [-24, -80]]), ...SS(1, 0, [[[-26, -40], [26, -40]], [[-28, 0], [28, 0]], [[-29, 30], [29, 30]]]),
+        S(0, 1, [[-14, -64], [-4, -62]]), S(0, 1, [[4, -62], [14, -64]]), ...SS(0, 1, arms), ...SS(0, 1, arms.map(DR.mx)),
+        S(2, 1, [[-62, 84], [-50, 62], [-40, 80], [-26, 54], [-12, 82], [0, 58], [12, 82], [26, 54], [40, 80], [50, 62], [62, 84]])];
+    },
+    lines: ['팔이 여럿인 돌기둥… 해야 할 일이 팔 개수만큼 쌓이겠군요.', '불길 위에 선 그림자… 뜨거운 시험이 다가오고 있어요.'] },
+  { id: 'henesys', w: '헤네시스', field: 'maple', diff: 2, clear: 0.7, close: ['마을', '집', '동네', '버섯집', '시골'],
+    draw: () => [S(1, 0, [[-98, 62], [98, 62]]), S(0, 1, [[-80, 62], [-80, 22], [-44, 22], [-44, 62]]), S(1, 1, [[-86, 24], [-62, -4], [-38, 24]]), S(0, 0, [[-66, 62], [-66, 46], [-58, 46], [-58, 62]]),
+      S(0, 1, [[-20, 62], [-20, 10], [20, 10], [20, 62]]), S(2, 1, [...DR.arc(0, 10, 40, 40, Math.PI, Math.PI * 2), [-40, 10]]), S(1, 1, DR.circ(-14, -16, 6)), S(2, 0, DR.circ(0, 36, 7)),
+      S(0, 1, [[44, 62], [44, 28], [80, 28], [80, 62]]), S(1, 1, [[38, 30], [62, 4], [86, 30]]), S(2, 1, DR.circ(62, -58, 13)),
+      ...SS(2, 0, [[[62, -78], [62, -86]], [[82, -58], [90, -58]], [[42, -58], [34, -58]]]), S(0, 0, [[-60, -70], [-54, -64], [-48, -70]]), S(0, 0, [[-38, -80], [-32, -74], [-26, -80]]),
+      S(3, 0, [[-8, 62], [-20, 96]]), S(3, 0, [[8, 62], [20, 96]])],
+    lines: ['작은 집들이 모인 마을… 그리운 곳에서 소식이 올 거예요.', '지붕 위로 해가 떠요. 오래 미뤄 둔 귀향의 징조예요.'] },
+];
+
+// ---- NPC 학생 (원작에서 트릴로니 수업을 좋아하는 두 학생. 그림은 기숙사 색 동그라미와 이름 첫 글자) ----
+const NPCS = [
+  { id: 'lav', name: '라벤더 브라운', initial: '라', house: 'g', flavor: ['죽음의 징조예요!', '사랑의 징조?', '내 토끼 빙키…?', '교수님, 저 이거 꿈에서 봤어요!'] },
+  { id: 'par', name: '파르바티 파틸', initial: '파', house: 'g', flavor: ['쌍둥이자리?', '행운의 부적?', '별자리 지도?', '이건 분명 화성의 기운이야'] },
+];
+const WRONG = ['고양이', '찻잔', '두꺼비', '구름', '달', '별똥별', '유니콘', '양말', '케이크', '감자', '숟가락', '수정 구슬', '촛불', '거미', '우산', '열쇠', '왕관', '사과', '해파리', '도넛'];
+
+// NPC가 맞히는 방식 (프로토 가안. 프로토는 그림을 알아보지 못하므로 시간이 갈수록 오르는 확률로 흉내 냄)
+const NPC = {
+  rate: [0.075, 0.045, 0.028], // 쉬움·보통·어려움: 그림이 충분히 보일 때 NPC 한 명이 1초에 맞힐 확률
+  ramp: 15,          // 그리기 시작부터 이만큼 그려져야 확률이 다 오름(초, 그림이 보이는 시간 기준)
+  hintBoost: 1.5,    // 첫 글자가 열린 뒤 배수
+  inkNeed: 3.0,      // 구슬 반지름을 1로 볼 때 이만큼 선이 보여야 "충분히 그렸다"
+  mult: { low: 0.6, mid: 1, high: 1.6 }, // 테스트 설정 'NPC 눈치'
+  gateDelay: [1, 2.5], // 사람 학생이 맞힌 뒤나 45초 뒤, 이만큼 있다가 맞힘 (12/18: 2~6초에서 줄임)
+  gateMiss: 0.1,     // 그래도 끝내 못 맞히는 확률
+  chat: [5, 12],     // 엉뚱한 답을 외치는 간격(초)
+  pickW: [0.45, 0.35, 0.2], pickDelay: [1.5, 4], // NPC 예언자의 제시어 고르기
+  drawSpeed: 110,    // NPC 그림 재생 속도(좌표 단위/초, 한 장에 약 10~30초)
+  drawPause: [0.25, 0.7],
+  drawStart: 1.2,
+};
+
+// ---- 트릴로니 교수 대사 ----
+const TRE = {
+  intro: ['어서 오세요, 내 사랑스러운 아이들. 오늘은 수정 구슬에 미래를 그려 볼 거예요.', '내면의 눈을 여세요. 그림이 서툴수록… 예언은 더 정확하답니다.'],
+  pickMe: '자, 오늘 당신이 볼 예언을 고르세요. 구슬이 기다리고 있어요.',
+  pickOther: '{n:이} 예언을 고르는 동안 모두 숨을 고르세요…',
+  drawStart: ['구슬에 안개가 걷히는군요… 무언가 나타나요.', '모두 조용히. 미래가 그려지고 있어요.', '아아, 구슬이 따뜻해지는군요.'],
+  during: ['오오, 선이 떨리는군요. 불길한 떨림이에요…', '구슬은 거짓말을 하지 않아요. 그리는 손이 할 뿐…', '누군가 오늘 찻잔을 깨뜨리겠군요…', '보이나요? 저는 처음부터 보였답니다.', '차 한 잔 더 하실 분?', '이 교실의 기운이 오늘따라 탁하군요…', '흐음… 저 선은 분명 무언가를 말하고 있어요.'],
+  hint: '안개 사이로 첫 글자가 비치는군요…',
+  low: '시간이… 모래처럼 빠져나가는군요.',
+  correct: ['{n}, 내면의 눈이 열렸군요!', '{n:은} 보았어요. 저는 알고 있었답니다.'],
+  fog: '마지막 라운드예요. 오늘 구슬은 유난히 흐리군요… 선이 5초면 안개 속으로 사라져요. 계속 다시 그려야 해요.',
+  report: '글자를 쓰다니… 구슬이 몹시 언짢아하는군요.',
+  end: '오늘 수업은 여기까지예요. 여러분의 그림은… 교실 벽이 기억할 거예요.',
+};
+// 풀이 앞머리: 그림 모양을 보고 고름
+const OPEN = {
+  empty: '구슬이 거의 비어 있군요… 텅 빈 미래도 미래예요.',
+  tall: ['구슬 속에 길쭉한 무언가가 보이는군요.', '위아래로 길게 뻗은 그림자가 서 있어요.'],
+  wide: ['옆으로 길게 퍼진 그림자가 보이는군요.', '구슬 가득 낮게 깔린 모양이에요.'],
+  busy: ['선이 어지럽게 얽혀 있어요. 운명의 실타래군요.', '이토록 많은 선이라니… 할 일이 많은 한 주가 되겠어요.'],
+  sparse: ['선 몇 개뿐이지만, 제겐 충분해요.'],
+  gold: '금빛이 가득하군요. 재물운… 아니, 재물이 떠나가는 운이에요.',
+  lilac: '연보랏빛 안개가 짙군요. 몽롱한 한 주가 되겠어요.',
+  tea: '찻잎 빛깔이에요. 마치 찻잔 바닥을 들여다보는 것 같군요.',
+  fog: '흐려진 선 사이로…',
+  round: ['둥글고 꽉 찬 모양이 보여요.', '구슬 한가운데 둥근 것이 떠오르는군요.'],
+};
+const CLOSE = {
+  none: '아무도 보지 못했군요. 내면의 눈이 아직 덜 열렸어요.',
+  fast: '모두가 한눈에 보았군요! 오늘 이 교실의 기운이 맑아요.',
+  one: '{n}만이 진실을 보았군요.',
+  report: '…그런데 구슬에 글자를 쓰면 안 된다고 했지요?',
+};
+
+if (typeof module !== 'undefined') module.exports = { CFG, GRADES, HOUSES, PEN, FIELDS, DIFFS, DR, WORDS, NPCS, WRONG, NPC, TRE, OPEN, CLOSE };
+
+// ===== 수업 규칙 (화면과 분리: node 시뮬에서도 같은 코드가 돈다) =====
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pickOne = (arr, rand) => arr[Math.floor(rand() * arr.length) % arr.length];
+function shuffle(arr, rand) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const wordById = id => WORDS.find(w => w.id === id);
+const houseById = id => HOUSES.find(h => h.id === id) || HOUSES[0];
+
+// 받침에 맞는 조사: josa('라벤더 브라운', '이/가') → '라벤더 브라운이'
+function josa(word, pair) {
+  const [a, b] = pair.split('/'); const c = String(word).trim().slice(-1).charCodeAt(0);
+  const has = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 !== 0 : false;
+  return word + (has ? a : b);
+}
+// {n} 이름, {n:이} {n:은} {n:을} {n:와} 이름+조사
+function fmt(str, name) {
+  return str.replace(/\{n(?::(이|은|을|와))?\}/g, (m, j) => !j ? name : josa(name, { 이: '이/가', 은: '은/는', 을: '을/를', 와: '와/과' }[j]));
+}
+
+// ---- 제시어 후보 9개 (수업 규칙 2·3번) ----
+// 라운드마다 쉬움·보통·어려움 하나씩, 한 라운드에 두 분야가 다 들어가고, 한 판 9개 중 한 분야가 4개 또는 5개
+function makeCandidates(rand) {
+  let counts;
+  do { counts = [0, 1, 2].map(() => rand() < 0.5 ? 1 : 2); } while (counts.reduce((a, b) => a + b) < 4 || counts.reduce((a, b) => a + b) > 5);
+  const pool = {};
+  for (const f of ['hp', 'maple']) for (let d = 0; d < 3; d++) pool[f + d] = shuffle(WORDS.filter(w => w.field === f && w.diff === d).map(w => w.id), rand);
+  return counts.map(nHp => {
+    const hpDiffs = shuffle([0, 1, 2], rand).slice(0, nHp);
+    return [0, 1, 2].map(d => pool[(hpDiffs.includes(d) ? 'hp' : 'maple') + d].pop());
+  });
+}
+
+// ---- 답 비교 ----
+const norm = s => String(s).toLowerCase().replace(/[\s.,!?~…'"·\-]/g, '');
+function jamo(s) {
+  const out = [];
+  for (const ch of s) {
+    const c = ch.charCodeAt(0);
+    if (c >= 0xAC00 && c <= 0xD7A3) { const k = c - 0xAC00; out.push('c' + Math.floor(k / 588), 'v' + Math.floor(k % 588 / 28)); if (k % 28) out.push('t' + k % 28); }
+    else out.push(ch);
+  }
+  return out;
+}
+function lev(a, b) {
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[n];
+}
+// 'correct' | 'near'(가까워요) | 'wrong'
+function checkAnswer(word, text) {
+  const g = norm(text), a = norm(word.w);
+  if (!g) return 'wrong';
+  if (g === a) return 'correct';
+  if ((word.close || []).some(c => norm(c) === g)) return 'near';
+  if (g.length >= 2 && (a.includes(g) || g.includes(a))) return 'near';
+  const ja = jamo(a), d = lev(jamo(g), ja);
+  if (d <= Math.max(1, Math.floor(ja.length / 5))) return 'near';
+  return 'wrong';
+}
+// 빈칸 힌트: '○○ ○○', 첫 글자가 열리면 '분○ ○○'
+function hintFor(word, open) {
+  let first = true;
+  return [...word.w].map(ch => { if (ch === ' ') return ' '; if (first && open) { first = false; return ch; } first = false; return '○'; }).join('');
+}
+const letterCount = word => [...word.w].filter(c => c !== ' ').length;
+
+// ---- 판 ----
+// players: [{name, tname(트릴로니가 부르는 이름), house, kind:'human'|'npc'}]
+function newGame({ players, rand = Math.random, fog = true, order = null }) {
+  const G = {
+    players: players.map(p => Object.assign({ score: 0 }, p)), rand, fog,
+    order: order || shuffle([0, 1, 2], rand), // 예언자 순서는 무작위 (규칙 12)
+    cands: makeCandidates(rand),
+    round: 0, phase: 'ready', t: 0, hint: false, rec: null, records: [], events: [], log: [],
+  };
+  return G;
+}
+function ev(G, e) { G.events.push(e); }
+function drawerOf(G) { return G.rec ? G.rec.drawer : -1; }
+function guessersOf(G) { const d = drawerOf(G); return [0, 1, 2].filter(p => p !== d); }
+function hasGuessed(G, p) { return !!(G.rec && G.rec.guesses.some(g => g.p === p)); }
+function curWord(G) { return G.rec && G.rec.word ? wordById(G.rec.word) : null; }
+const isFogRound = G => G.fog && G.round === CFG.fogRound;
+
+function startRound(G) {
+  G.round++; G.phase = 'pick'; G.t = 0; G.hint = false;
+  G.rec = { round: G.round, drawer: G.order[G.round - 1], cands: G.cands[G.round - 1], word: null, auto: false, pickT: 0, guesses: [], drawerPts: 0, reported: false, endReason: null, drawT: 0, reading: '' };
+  ev(G, { type: 'pick', round: G.round, drawer: G.rec.drawer });
+}
+function pickWord(G, i, auto = false) {
+  if (G.phase !== 'pick') return false;
+  const r = G.rec; r.word = r.cands[i]; r.auto = auto; r.pickT = Math.min(G.t, CFG.pickTime);
+  G.phase = 'draw'; G.t = 0; G.hint = false;
+  G.log.push(`${G.round}라운드 예언자 ${G.players[r.drawer].name}: ${wordById(r.word).w} (${DIFFS[wordById(r.word).diff]}${auto ? ', 시간이 지나 무작위' : ''})`);
+  ev(G, { type: 'draw', round: G.round, word: r.word, auto });
+  return true;
+}
+function tick(G, dt) {
+  if (G.phase === 'pick') { G.t += dt; if (G.t >= CFG.pickTime) pickWord(G, Math.floor(G.rand() * 3) % 3, true); return; }
+  if (G.phase === 'draw') {
+    G.t += dt;
+    if (!G.hint && G.t >= CFG.hintAt) { G.hint = true; ev(G, { type: 'hint' }); }
+    if (G.t >= CFG.drawTime) { G.t = CFG.drawTime; endDraw(G, 'time'); }
+    return;
+  }
+  if (G.phase === 'reveal') { G.t += dt; if (G.t >= revealLen(G)) afterReveal(G); }
+}
+// 풀이 시간: 두 사람 모두 맞혀 끝난 라운드는 짧게
+function revealLen(G) { return G.rec && G.rec.endReason === 'all' ? CFG.revealAllTime : CFG.revealTime; }
+function guessPoints(order, afterHint) { return (order === 0 ? CFG.pts.first : CFG.pts.second) - (afterHint ? CFG.pts.hintPenalty : 0); }
+// 맞힘 처리. 첫 번째 10점, 두 번째 6점, 첫 글자가 열린 뒤엔 2점 덜. 예언자는 맞힌 사람마다 5점
+function markCorrect(G, p) {
+  if (G.phase !== 'draw' || p === drawerOf(G) || hasGuessed(G, p)) return null;
+  const r = G.rec; const order = r.guesses.length; const afterHint = G.t >= CFG.hintAt;
+  const pts = guessPoints(order, afterHint);
+  r.guesses.push({ p, t: G.t, pts, order, afterHint });
+  G.players[p].score += pts;
+  const dp = r.reported ? 0 : CFG.pts.drawerPer; r.drawerPts += dp; G.players[r.drawer].score += dp;
+  G.log.push(`  ${G.t.toFixed(1)}초 ${G.players[p].name} 맞힘 +${pts}${afterHint ? ' (첫 글자 열린 뒤)' : ''}, 예언자 +${dp}`);
+  ev(G, { type: 'correct', p, pts, order, afterHint, drawerPts: dp });
+  if (r.guesses.length >= 2) endDraw(G, 'all');
+  return pts;
+}
+// 채팅 답. 맞힌 답은 남에게 가려 보이고, 거의 맞힌 답에는 "가까워요"
+function submitGuess(G, p, text) {
+  if (G.phase !== 'draw') return { res: 'closed' };
+  if (p === drawerOf(G)) return { res: 'blocked' }; // 예언자는 자기 라운드에 채팅을 쓸 수 없음
+  if (hasGuessed(G, p)) return { res: 'done' };
+  const res = checkAnswer(curWord(G), text);
+  if (res === 'correct') return { res, pts: markCorrect(G, p) };
+  return { res };
+}
+// 글자·숫자 신고 (규칙 4번). 신고가 맞으면 예언자의 그 라운드 점수는 0 (프로토 가안: 예언자 점수만 0)
+function reportLetters(G, valid) {
+  if (G.phase !== 'draw' || !G.rec || G.rec.reported) return false;
+  if (!valid) { ev(G, { type: 'report', valid: false }); return false; }
+  const r = G.rec; G.players[r.drawer].score -= r.drawerPts; r.drawerPts = 0; r.reported = true;
+  G.log.push(`  ${G.t.toFixed(1)}초 글자 신고가 맞아 예언자 점수 0`);
+  ev(G, { type: 'report', valid: true });
+  return true;
+}
+function endDraw(G, reason) {
+  if (G.phase !== 'draw') return;
+  const r = G.rec; r.endReason = reason; r.drawT = G.t;
+  G.log.push(`  ${reason === 'all' ? '두 사람 모두 맞혀' : reason === 'skip' ? '테스트로' : '60초가 끝나'} ${G.t.toFixed(1)}초에 라운드 끝`);
+  G.records.push(r); G.phase = 'reveal'; G.t = 0;
+  ev(G, { type: 'reveal', round: G.round, reason });
+}
+function afterReveal(G) {
+  if (G.phase !== 'reveal') return;
+  if (G.round < CFG.rounds) startRound(G);
+  else { G.phase = 'end'; G.t = 0; ev(G, { type: 'end' }); }
+}
+function grade(score) { return GRADES.find(g => score >= g.min) || GRADES[GRADES.length - 1]; }
+
+// 한 사람의 라운드별 점수
+function summary(G, p) {
+  return G.records.map(r => {
+    const w = wordById(r.word); const me = r.drawer === p; const g = r.guesses.find(x => x.p === p);
+    return { round: r.round, drawer: r.drawer, word: w, role: me ? '예언자' : '맞히기', pts: me ? r.drawerPts : g ? g.pts : 0, guess: g || null, nGuessed: r.guesses.length, reported: r.reported };
+  });
+}
+
+// ---- 트릴로니의 풀이 ----
+// strokes: [{c, w, erase, p:[[x,y,t],...]}] 구슬 반지름 1 기준 좌표
+function analyzeStrokes(strokes) {
+  let ink = 0, n = 0, x0 = 9, y0 = 9, x1 = -9, y1 = -9; const col = [0, 0, 0, 0];
+  for (const s of strokes) {
+    if (s.erase || s.p.length < 1) continue; n++;
+    let L = 0;
+    for (let i = 0; i < s.p.length; i++) { const [x, y] = s.p[i]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (i) L += Math.hypot(x - s.p[i - 1][0], y - s.p[i - 1][1]); }
+    ink += L; col[s.c] += L;
+  }
+  const w = Math.max(0.01, x1 - x0), h = Math.max(0.01, y1 - y0); let main = 0; for (let i = 1; i < 4; i++) if (col[i] > col[main]) main = i;
+  return { ink, strokes: n, aspect: n ? h / w : 1, main, mainShare: ink ? col[main] / ink : 0 };
+}
+function prophecy(G, rec, an, rand = G.rand) {
+  const w = wordById(rec.word); let line = pickOne(w.lines, rand), open = '';
+  if (line[0] === '!') line = line.slice(1);
+  else if (an.ink < 0.3) open = OPEN.empty;
+  else {
+    const fog = G.fog && rec.round === CFG.fogRound;
+    if (an.mainShare > 0.6 && an.main > 0 && rand() < 0.5) open = [null, OPEN.tea, OPEN.gold, OPEN.lilac][an.main];
+    else if (an.strokes >= 25) open = pickOne(OPEN.busy, rand);
+    else if (an.strokes <= 3) open = pickOne(OPEN.sparse, rand);
+    else if (an.aspect > 1.5) open = pickOne(OPEN.tall, rand);
+    else if (an.aspect < 0.67) open = pickOne(OPEN.wide, rand);
+    else open = pickOne(OPEN.round, rand);
+    if (fog) open = OPEN.fog + ' ' + open;
+  }
+  let close = '';
+  if (rec.reported) close = CLOSE.report;
+  else if (!rec.guesses.length) close = CLOSE.none;
+  else if (rec.guesses.length >= 2 && rec.guesses[1].t < 20) close = CLOSE.fast;
+  else if (rec.guesses.length === 1) close = fmt(CLOSE.one, G.players[rec.guesses[0].p].tname);
+  return [open, line, close].filter(Boolean).join(' ');
+}
+
+// 보이는 선의 양 (3라운드 흐린 구슬에서는 흐려진 선이 거의 안 셈). NPC가 맞힐 확률에 씀
+function fogAlpha(age) { if (age < CFG.fogDelay) return 1; return Math.max(CFG.fogLeft, 1 - (age - CFG.fogDelay) / CFG.fogFade); }
+function visibleInk(strokes, now, fog) {
+  let ink = 0, er = 0;
+  for (const s of strokes) {
+    for (let i = 1; i < s.p.length; i++) {
+      const a = s.p[i - 1], b = s.p[i]; if (b[2] > now) break;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (s.erase) er += L; else ink += L * (fog ? fogAlpha(now - b[2]) : 1);
+    }
+  }
+  return Math.max(0, ink - er * 0.6);
+}
+
+if (typeof module !== 'undefined') module.exports = { mulberry32, shuffle, josa, fmt, makeCandidates, checkAnswer, hintFor, letterCount, newGame, startRound, pickWord, tick, markCorrect, submitGuess, reportLetters, endDraw, afterReveal, grade, summary, analyzeStrokes, prophecy, visibleInk, fogAlpha };
+
+// ===== NPC 학생 (라벤더 브라운·파르바티 파틸) =====
+// 프로토는 그림을 알아보지 못한다. 그래서 NPC가 맞히는 건 "시간이 갈수록, 선이 많이 보일수록 오르는 확률"로 흉내 낸다.
+const rr = (rand, [a, b]) => a + (b - a) * rand();
+
+// NPC 예언자: 쉬운 제시어를 조금 더 자주 고름
+function npcPick(rand) { const x = rand(); return x < NPC.pickW[0] ? 0 : x < NPC.pickW[0] + NPC.pickW[1] ? 1 : 2; }
+function npcPickDelay(rand) { return rr(rand, NPC.pickDelay); }
+
+function npcNew(rand) { return { prog: 0, when: null, miss: false, chatT: rr(rand, NPC.chat), said: [] }; }
+
+// 한 스텝. ctx = { ink: 0~1 (보이는 선의 양), mult: NPC 눈치 배수 }
+// 돌려주는 것: [{type:'correct'}] 또는 [{type:'say', text}]
+function npcStep(G, p, st, dt, ctx, rand) {
+  const out = [];
+  if (G.phase !== 'draw' || p === drawerOf(G) || hasGuessed(G, p)) return out;
+  const w = curWord(G); const humans = guessersOf(G).filter(q => q !== p && G.players[q].kind === 'human');
+  if (humans.length) {
+    // 사람 학생이 함께 맞히는 라운드: 사람이 맞힌 뒤나 45초가 지난 뒤에만 맞힘 (규칙 10번)
+    const open = humans.every(q => hasGuessed(G, q)) || G.t >= CFG.npcGateAt;
+    if (open && st.when === null) { st.miss = rand() < NPC.gateMiss; st.when = G.t + rr(rand, NPC.gateDelay); }
+    if (st.when !== null && !st.miss && G.t >= st.when) { out.push({ type: 'correct' }); return out; }
+  } else {
+    // 맞히는 사람이 NPC뿐(사람이 예언자): 그림이 보인 시간만큼 확률이 오름
+    st.prog += dt * ctx.ink;
+    const h = NPC.rate[w.diff] * ctx.mult * Math.min(1, st.prog / NPC.ramp) * (G.hint ? NPC.hintBoost : 1);
+    if (h > 0 && rand() < 1 - Math.exp(-h * dt)) { out.push({ type: 'correct' }); return out; }
+  }
+  // 가끔 엉뚱한 답을 외침. 시간이 지날수록 비슷한 답("가까워요")이 섞임
+  st.chatT -= dt;
+  if (st.chatT <= 0) {
+    st.chatT = rr(rand, NPC.chat);
+    const npc = NPCS[G.players[p].npc] || NPCS[0];
+    const near = (w.close || []).filter(c => checkAnswer(w, c) !== 'correct');
+    let pool;
+    const x = rand();
+    if (near.length && x < Math.min(0.6, G.t / 60)) pool = near;
+    else if (x < 0.8) pool = WRONG; else pool = npc.flavor;
+    const cand = pool.filter(c => !st.said.includes(c) && checkAnswer(w, c) !== 'correct');
+    if (cand.length) { const text = pickOne(cand, rand); st.said.push(text); out.push({ type: 'say', text }); }
+  }
+  return out;
+}
+
+// NPC 예언자가 재생할 그림. 미리 그려 둔 획을 시간에 맞춰 한 점씩 내놓는다.
+// 반환: 획 목록 [{c, w, p:[[x, y, t]]}] (구슬 반지름 1 기준, t는 그리기 시작부터 초)
+// loop: 3라운드 흐린 구슬에서는 다 그리면 처음부터 다시 그림
+function npcDrawPlan(wordId, rand, loop, until = CFG.drawTime) {
+  const w = wordById(wordId); const base = w.draw(); const K = 0.0086; // 100 → 0.86 (구슬 가장자리 여유)
+  const out = []; let t = NPC.drawStart;
+  do {
+    for (const s of base) {
+      const ox = (rand() - 0.5) * 3, oy = (rand() - 0.5) * 3; const pts = [];
+      // 3단위마다 점을 찍고 살짝 떨리게
+      for (let i = 0; i < s.p.length; i++) {
+        const [x, y] = s.p[i];
+        if (i) {
+          const [px, py] = s.p[i - 1]; const L = Math.hypot(x - px, y - py); const n = Math.max(1, Math.round(L / 3));
+          for (let k = 1; k <= n; k++) { t += L / n / NPC.drawSpeed; pts.push([(px + (x - px) * k / n + ox + (rand() - 0.5) * 0.8) * K, (py + (y - py) * k / n + oy + (rand() - 0.5) * 0.8) * K, t]); }
+        } else pts.push([(x + ox) * K, (y + oy) * K, t]);
+      }
+      out.push({ c: s.c, w: s.w, p: pts });
+      t += rr(rand, NPC.drawPause);
+      if (t > until) break;
+    }
+    t += 1.0;
+  } while (loop && t < until);
+  return out;
+}
+
+if (typeof module !== 'undefined') module.exports = { npcPick, npcPickDelay, npcNew, npcStep, npcDrawPlan };
+
+// ===== 그림 (교실 배경, 수정 구슬, 획, 토큰) =====
+function hashf(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function newCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+// 점술 교실 배경 (한 번만 그려 둠)
+function makeRoom(w, h) {
+  const c = newCanvas(w, h); const g = c.getContext('2d'); if (!g) return c;
+  let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2b163a'); gr.addColorStop(0.6, '#1f1029'); gr.addColorStop(1, '#140a1c');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  // 별 무늬 벽지
+  for (let i = 0; i < 90; i++) { const x = hashf(i) * w, y = hashf(i + 50) * h * 0.8, r = 0.6 + hashf(i + 99) * 1.6; g.fillStyle = `rgba(255,236,190,${0.15 + hashf(i + 7) * 0.35})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  // 커튼 (양옆 주름)
+  for (const side of [0, 1]) {
+    for (let k = 0; k < 7; k++) {
+      const x = side ? w - 30 - k * 26 : 30 + k * 26; const cg = g.createLinearGradient(x - 14, 0, x + 14, 0);
+      cg.addColorStop(0, 'rgba(90,30,70,0)'); cg.addColorStop(0.5, `rgba(${120 - k * 6},${38 + k * 2},${88 - k * 3},.55)`); cg.addColorStop(1, 'rgba(90,30,70,0)');
+      g.fillStyle = cg; g.fillRect(x - 14, 0, 28, h);
+    }
+  }
+  // 위쪽 늘어진 천
+  g.fillStyle = '#5b2552';
+  g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= w; x += 80) g.quadraticCurveTo(x + 40, 54, x + 80, 0); g.lineTo(w, 0); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(232,195,90,.45)'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x < w; x += 80) { g.moveTo(x, 0); g.quadraticCurveTo(x + 40, 54, x + 80, 0); } g.stroke();
+  // 구슬 뒤 따뜻한 빛
+  const cx = BALL.x, cy = BALL.y;
+  gr = g.createRadialGradient(cx, cy, 40, cx, cy, 420); gr.addColorStop(0, 'rgba(255,190,140,.20)'); gr.addColorStop(1, 'rgba(255,190,140,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  // 둥근 탁자와 별무늬 천
+  g.fillStyle = '#3d1a3f'; g.beginPath(); g.ellipse(cx, 676, 360, 74, 0, 0, 7); g.fill();
+  g.fillStyle = '#4b2150'; g.beginPath(); g.ellipse(cx, 664, 340, 58, 0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(232,195,90,.5)'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, 664, 340, 58, 0, 0, 7); g.stroke();
+  for (let i = 0; i < 24; i++) { const a = hashf(i + 300) * Math.PI * 2, rr = 0.3 + hashf(i + 400) * 0.6; const x = cx + Math.cos(a) * 320 * rr, y = 664 + Math.sin(a) * 50 * rr; drawStarShape(g, x, y, 3 + hashf(i) * 3, 'rgba(232,195,90,.5)'); }
+  // 탁자 위 찻잔 (흔한 찻잔 모양)
+  for (const [x, s] of [[410, 1], [872, -1]]) {
+    g.save(); g.translate(x, 646); g.scale(s, 1);
+    g.fillStyle = '#e8dff0'; g.beginPath(); g.ellipse(0, 16, 30, 7, 0, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(-20, 0); g.quadraticCurveTo(-18, 18, 0, 18); g.quadraticCurveTo(18, 18, 20, 0); g.closePath(); g.fill();
+    g.strokeStyle = '#e8dff0'; g.lineWidth = 3; g.beginPath(); g.arc(23, 7, 6, -1.3, 1.3); g.stroke();
+    g.fillStyle = '#6b3d2a'; g.beginPath(); g.ellipse(0, 1, 18, 3.5, 0, 0, 7); g.fill();
+    g.strokeStyle = '#b48ad8'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-14, 9); g.lineTo(14, 9); g.stroke();
+    g.restore();
+  }
+  return c;
+}
+function drawStarShape(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.42 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+
+// 촛불 (매 프레임)
+function drawCandle(g, x, y, t, k) {
+  g.fillStyle = '#efe4cf'; g.fillRect(x - 6, y - 34, 12, 34); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x + 2, y - 34, 4, 34);
+  const f = 1 + Math.sin(t * 9 + k) * 0.08 + Math.sin(t * 23 + k * 3) * 0.05;
+  const gr = g.createRadialGradient(x, y - 44, 2, x, y - 44, 40); gr.addColorStop(0, 'rgba(255,200,120,.45)'); gr.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = gr; g.fillRect(x - 40, y - 84, 80, 80);
+  g.fillStyle = '#ffd27a'; g.beginPath(); g.ellipse(x, y - 44, 4.5 * f, 9 * f, 0, 0, 7); g.fill();
+  g.fillStyle = '#fff6d8'; g.beginPath(); g.ellipse(x, y - 42, 2, 4.5 * f, 0, 0, 7); g.fill();
+}
+
+// 수정 구슬 안쪽 (획 아래)
+function drawBallBack(g, x, y, R, shadow = true) {
+  g.save();
+  if (shadow) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + R + 8, R * 0.8, 16, 0, 0, 7); g.fill(); }
+  const gr = g.createRadialGradient(x - R * 0.3, y - R * 0.35, R * 0.1, x, y, R);
+  gr.addColorStop(0, '#fcf9ff'); gr.addColorStop(0.6, '#e9e0f5'); gr.addColorStop(1, '#c6b3e2');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill();
+  g.restore();
+}
+// 안개와 유리 반짝임 (획 위). fog: 0~1 (3라운드 흐린 구슬은 더 짙게)
+function drawBallFront(g, x, y, R, t, fog) {
+  g.save(); g.beginPath(); g.arc(x, y, R, 0, 7); g.clip();
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const a = t * (0.12 + i * 0.03) + i * 1.7, rr = R * (0.25 + 0.45 * hashf(i + 3));
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a * 1.3) * rr * 0.8;
+    const gr = g.createRadialGradient(px, py, 0, px, py, R * (0.35 + 0.2 * hashf(i)));
+    gr.addColorStop(0, `rgba(196,170,236,${0.10 + fog * 0.14})`); gr.addColorStop(1, 'rgba(196,170,236,0)');
+    g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2);
+  }
+  // 가장자리 어둡게
+  const eg = g.createRadialGradient(x, y, R * 0.75, x, y, R); eg.addColorStop(0, 'rgba(90,50,140,0)'); eg.addColorStop(1, 'rgba(90,50,140,.28)');
+  g.fillStyle = eg; g.fillRect(x - R, y - R, R * 2, R * 2);
+  g.restore();
+  g.save();
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke();
+  g.strokeStyle = 'rgba(120,80,170,.5)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, R - 3, 0, 7); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); g.ellipse(x - R * 0.42, y - R * 0.55, R * 0.2, R * 0.09, -0.7, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.ellipse(x + R * 0.35, y + R * 0.62, R * 0.28, R * 0.06, -0.4, 0, 7); g.fill();
+  g.restore();
+}
+// 놋쇠 받침
+function drawStand(g, x, y, R) {
+  const top = y + R - 14; g.save();
+  const gr = g.createLinearGradient(x - 90, 0, x + 90, 0); gr.addColorStop(0, '#6e4a14'); gr.addColorStop(0.45, '#e8c35a'); gr.addColorStop(1, '#6e4a14');
+  g.fillStyle = gr;
+  g.beginPath(); g.moveTo(x - 62, top); g.lineTo(x + 62, top); g.lineTo(x + 92, top + 40); g.lineTo(x - 92, top + 40); g.closePath(); g.fill();
+  g.beginPath(); g.ellipse(x, top + 40, 96, 9, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x - 70, top + 16, 140, 3);
+  for (let i = -2; i <= 2; i++) drawStarShape(g, x + i * 30, top + 28, 4, 'rgba(255,240,200,.8)');
+  g.restore();
+}
+
+// 획 그리기. strokes: [{c, w, erase, p:[[x,y,t]]}] (구슬 반지름 1 기준). now 이후 점은 아직 안 그린 것
+// 지우개가 있으면 반드시 투명한 별도 캔버스(layer)에 그릴 것
+function drawStrokes(g, strokes, cx, cy, R, now, fog) {
+  g.save(); g.translate(cx, cy); g.scale(R, R); g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const s of strokes) {
+    if (!s.p.length || s.p[0][2] > now) continue;
+    g.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
+    const col = s.erase ? '#000' : PEN.colors[s.c].hex; const lw = s.erase ? PEN.eraser : PEN.widths[s.w];
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw;
+    let n = 1; while (n < s.p.length && s.p[n][2] <= now) n++;
+    if (n === 1) { g.globalAlpha = fog && !s.erase ? fogAlpha(now - s.p[0][2]) : 1; g.beginPath(); g.arc(s.p[0][0], s.p[0][1], lw / 2, 0, 7); g.fill(); continue; }
+    if (!fog || s.erase) {
+      g.globalAlpha = 1; g.beginPath(); g.moveTo(s.p[0][0], s.p[0][1]); for (let i = 1; i < n; i++) g.lineTo(s.p[i][0], s.p[i][1]); g.stroke();
+    } else {
+      // 흐린 구슬: 오래된 점일수록 옅게. 투명도가 같은 구간끼리 묶어 그림
+      let i = 1;
+      while (i < n) {
+        const a = Math.round(fogAlpha(now - s.p[i][2]) * 20) / 20; let j = i;
+        while (j + 1 < n && Math.round(fogAlpha(now - s.p[j + 1][2]) * 20) / 20 === a) j++;
+        g.globalAlpha = a; g.beginPath(); g.moveTo(s.p[i - 1][0], s.p[i - 1][1]); for (let k = i; k <= j; k++) g.lineTo(s.p[k][0], s.p[k][1]); g.stroke();
+        i = j + 1;
+      }
+    }
+  }
+  g.restore();
+}
+
+// 작은 그림 (그림 평가·갤러리). 흐림 없이 그린 선을 모두 보여 줌
+function drawThumb(c, strokes) {
+  const g = c.getContext('2d'); if (!g) return; const W = c.width, R = W / 2 - 4;
+  g.clearRect(0, 0, W, W); drawBallBack(g, W / 2, W / 2, R, false);
+  const lay = newCanvas(W, W); const lg = lay.getContext('2d');
+  if (lg) { drawStrokes(lg, strokes, W / 2, W / 2, R, Infinity, false); g.drawImage(lay, 0, 0); }
+  g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2, W / 2, R, 0, 7); g.stroke();
+}
+
+// 트릴로니 교수 (숄 무늬 동그라미와 이름 첫 글자)
+function drawTrelawney(g, x, y, t, talking) {
+  g.save();
+  if (talking) { const k = 0.5 + Math.sin(t * 6) * 0.5; g.fillStyle = `rgba(232,195,90,${0.15 + k * 0.2})`; g.beginPath(); g.arc(x, y, 40 + k * 4, 0, 7); g.fill(); }
+  const rings = ['#6b3d8f', '#2f7f7a', '#c38f12', '#8f3d5e'];
+  rings.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, 34 - i * 5, 0, 7); g.fill(); });
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + t * 0.2; g.fillStyle = i % 2 ? '#e8c35a' : '#cfe9e6'; g.beginPath(); g.arc(x + Math.cos(a) * 34, y + Math.sin(a) * 34, 3, 0, 7); g.fill(); }
+  g.fillStyle = '#fff'; g.font = '700 26px Gaegu, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('트', x, y + 1);
+  g.restore();
+  g.save(); g.font = '700 20px Gaegu, cursive'; g.fillStyle = 'rgba(250,244,255,.9)'; g.textBaseline = 'middle'; g.fillText('트릴로니 교수', x + 46, y - 4);
+  g.font = '12px "Noto Sans KR", sans-serif'; g.fillStyle = 'rgba(200,185,220,.85)'; g.fillText('점성술', x + 46, y + 16); g.restore();
+}
+
+// ===== 화면과 조작 =====
+const $ = id => document.getElementById(id);
+function fit() { const st = $('stage'); const k = Math.min(innerWidth / 1280, innerHeight / 720); st.style.transform = `scale(${k})`; }
+addEventListener('resize', fit); fit();
+const showScreen = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const BALL = { x: 640, y: 394, R: 226 };
+const ME = 0;
+
+// ---- 설정 (로비) ----
+const OPT = { day: new Date().getDay() === 0 ? 'att' : 'prac', house: 'r', speed: 1, npc: 'mid', wait: 'short', fog: true, test: true };
+function segButtons(el, items, get, set) {
+  el.innerHTML = items.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('');
+  const sync = () => { for (const b of el.children) b.classList.toggle('on', b.dataset.v === String(get())); };
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); lobbySync(); };
+  sync();
+}
+segButtons($('daySeg'), [['att', '일요일 출석 수업'], ['prac', '연습']], () => OPT.day, v => OPT.day = v);
+segButtons($('houseSeg'), HOUSES.map(h => [h.id, h.name]), () => OPT.house, v => OPT.house = v);
+segButtons($('speedSeg'), [['1', '1배'], ['1.5', '1.5배'], ['2', '2배']], () => OPT.speed, v => OPT.speed = +v);
+segButtons($('npcSeg'), [['low', '낮게'], ['mid', '보통'], ['high', '높게']], () => OPT.npc, v => OPT.npc = v);
+segButtons($('waitSeg'), [['short', '3초'], ['spec', '기획서대로 60초']], () => OPT.wait, v => OPT.wait = v);
+$('fogChk').onchange = e => OPT.fog = e.target.checked;
+$('testChk').onchange = e => OPT.test = e.target.checked;
+function lobbySync() {
+  $('dayNote').textContent = OPT.day === 'att' ? '일요일 출석 수업: 그날 처음 끝낸 판에 출석과 보상이 있어요 (프로토는 주지 않고 적어만 둬요).' : '연습: 출석과 보상은 없어요. 예언 갤러리에는 연습 판 그림도 걸려요.';
+}
+lobbySync();
+
+// ---- 상태 ----
+const cv = $('cv'); const DPR = Math.min(2, window.devicePixelRatio || 1);
+cv.width = 1280 * DPR; cv.height = 720 * DPR; const g = cv.getContext('2d');
+const layer = newCanvas(Math.ceil(BALL.R * 2 * DPR), Math.ceil(BALL.R * 2 * DPR)); const lg = layer.getContext('2d');
+let room = null, G = null, rand = Math.random;
+const U = { phase: 'idle', t: 0, clock: 0, paused: false, wait: 3, npcPickAt: 0, chatterT: 0, lowSaid: false, reported: false, drawings: [], galSaved: false, endT: 0, introSaid: false };
+const D = { strokes: [], cur: null, color: 0, width: 1, eraser: false };
+let plan = null, npcSt = [];
+const TRE_S = { text: '', talkT: 0, reading: false };
+let bannerT = 0;
+function banner(txt, sec = 1.6) { const b = $('banner'); b.textContent = txt; b.classList.add('on'); bannerT = sec; }
+function tre(text, sec = 3, reading = false) { TRE_S.text = text; TRE_S.talkT = sec; TRE_S.reading = reading; const b = $('treBubble'); b.innerHTML = reading ? `<b>트릴로니의 풀이</b><br>${esc(text)}` : esc(text); b.classList.toggle('reading', reading); }
+const nameOf = p => G.players[p].name;
+const tnameOf = p => G.players[p].tname;
+
+// ---- 채팅 ----
+function addMsg(html, cls = '') {
+  const log = $('chatLog'); const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; log.appendChild(d);
+  while (log.children.length > 80) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+const sys = (text, cls = '') => addMsg(esc(text), 'sys ' + cls);
+function sayMsg(p, text, res) {
+  const col = p === ME ? '#fff' : houseById(G.players[p].house).c2;
+  addMsg(`<b style="color:${col}">${esc(nameOf(p))}</b>${esc(text)}${res === 'near' ? '<span class="near">가까워요</span>' : ''}`);
+}
+
+// ---- 시작 ----
+function startGame() {
+  rand = Math.random;
+  const players = [
+    { name: '나', tname: '당신', house: OPT.house, kind: 'human' },
+    { name: NPCS[0].name, tname: NPCS[0].name, house: NPCS[0].house, kind: 'npc', npc: 0 },
+    { name: NPCS[1].name, tname: NPCS[1].name, house: NPCS[1].house, kind: 'npc', npc: 1 },
+  ];
+  G = newGame({ players, rand, fog: OPT.fog });
+  Object.assign(U, { phase: 'match', t: 0, paused: false, wait: OPT.wait === 'spec' ? CFG.matchWait : 3, npcPickAt: 0, chatterT: 0, lowSaid: false, reported: false, drawings: [], galSaved: false, endT: 0, introSaid: false });
+  Object.assign(D, { strokes: [], cur: null, eraser: false }); plan = null; npcSt = [];
+  if (!room) room = makeRoom(1280, 720);
+  $('chatLog').innerHTML = ''; $('chatIn').value = '';
+  for (const id of ['pickBox', 'waitBox', 'revealBox', 'pause']) $(id).hidden = true;
+  $('matchBox').hidden = false;
+  $('classLbl').textContent = OPT.day === 'att' ? '점성술 수업 · 일요일 출석' : '점성술 수업 · 연습';
+  buildStudents(); toolsSync();
+  tre('어서 오세요… 점술 교실로 올라오는 사다리는 조심하세요.', 4);
+  sys('혼자 매칭을 시작했어요. 함께 들을 학생을 찾는 중이에요.');
+  showScreen('game'); hud.cache = {};
+  try { cv.focus(); } catch (e) { }
+}
+function fillNpcs() {
+  if (U.phase !== 'match') return;
+  $('matchBox').hidden = true; U.phase = 'intro'; U.t = 0;
+  sys(`${CFG.matchWait}초 안에 3명이 모이지 않아 NPC 학생 라벤더 브라운, 파르바티 파틸이 빈자리를 채웠어요.${U.t < CFG.matchWait ? ' (프로토라 기다리는 시간을 줄였어요)' : ''}`);
+  const ord = G.order.map(nameOf).join(' → ');
+  sys(`예언자 순서 (무작위): ${ord}`);
+  banner('예언자 순서: ' + ord, 3); tre(TRE.intro[0], 4);
+}
+
+// ---- 진행 ----
+function update(dt) {
+  if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on'); }
+  if (!G || U.paused) return;
+  const sdt = dt * OPT.speed;
+  U.clock += dt; TRE_S.talkT = Math.max(0, TRE_S.talkT - sdt);
+  if (U.phase === 'match') { U.t += sdt; if (U.t >= U.wait) fillNpcs(); return; }
+  if (U.phase === 'intro') {
+    U.t += sdt;
+    if (U.t > 2.2 && !U.introSaid) { U.introSaid = true; tre(TRE.intro[1], 4); }
+    if (U.t > 4.2) { U.phase = 'game'; startRound(G); }
+    flushEvents(); return;
+  }
+  if (U.phase === 'game') {
+    if (G.phase === 'pick' && G.rec.drawer !== ME && G.t >= U.npcPickAt) { pickWord(G, npcPick(rand)); flushEvents(); }
+    if (G.phase === 'draw') stepDraw(sdt);
+    tick(G, sdt);
+    flushEvents();
+    if (G.phase === 'end') { U.phase = 'ending'; U.t = 0; }
+    return;
+  }
+  if (U.phase === 'ending') { U.t += sdt; if (U.t > 1.2) showResult(); }
+}
+function stepDraw(sdt) {
+  const fog = isFogRound(G); const d = G.rec.drawer;
+  const ink = d === ME ? Math.min(1, visibleInk(D.strokes, G.t, fog) / NPC.inkNeed) : 1;
+  for (const p of [1, 2]) {
+    if (p === d || G.phase !== 'draw' || !npcSt[p]) continue;
+    for (const a of npcStep(G, p, npcSt[p], sdt, { ink, mult: NPC.mult[OPT.npc] }, rand)) {
+      if (a.type === 'correct') markCorrect(G, p);
+      else sayMsg(p, a.text, checkAnswer(curWord(G), a.text));
+    }
+  }
+  // 그리는 동안 트릴로니의 한마디
+  U.chatterT -= sdt;
+  if (U.chatterT <= 0 && G.t > 6) { U.chatterT = 11 + rand() * 6; tre(pickOne(TRE.during, rand), 4); }
+  if (!U.lowSaid && G.t >= CFG.drawTime - 10) { U.lowSaid = true; tre(TRE.low, 3); }
+}
+function flushEvents() {
+  const evs = G.events.splice(0);
+  for (const e of evs) onEvent(e);
+}
+function onEvent(e) {
+  const r = G.rec;
+  if (e.type === 'pick') {
+    D.strokes = []; D.cur = null; plan = null; U.reported = false; U.lowSaid = false;
+    $('revealBox').hidden = true;
+    sys(`${e.round}라운드 · 예언자 ${nameOf(e.drawer)}`);
+    if (e.drawer === ME) { showPick(); tre(TRE.pickMe, 4); banner(`${e.round}라운드 · 내가 예언자`, 1.6); }
+    else { U.npcPickAt = npcPickDelay(rand); $('waitBox').hidden = false; $('waitText').textContent = `${josa(nameOf(e.drawer), '이/가')} 예언을 고르는 중…`; tre(fmt(TRE.pickOther, tnameOf(e.drawer)), 4); banner(`${e.round}라운드 · 예언자 ${nameOf(e.drawer)}`, 1.6); }
+    toolsSync();
+  } else if (e.type === 'draw') {
+    $('pickBox').hidden = true; $('waitBox').hidden = true;
+    npcSt = [0, 1, 2].map(() => npcNew(rand));
+    if (r.drawer !== ME) plan = npcDrawPlan(r.word, rand, isFogRound(G));
+    if (e.auto) sys(r.drawer === ME ? '10초 안에 고르지 않아 무작위로 정했어요.' : '예언자가 고르지 않아 무작위로 정했어요.');
+    U.chatterT = 12;
+    if (isFogRound(G)) { tre(TRE.fog, 6); banner('흐린 수정 구슬: 선이 5초 뒤 흐려져요', 2.2); }
+    else tre(pickOne(TRE.drawStart, rand), 3);
+    if (r.drawer === ME) sys('그리기 시작! 글자나 숫자는 쓰면 안 돼요.');
+    toolsSync();
+    if (r.drawer !== ME) { try { $('chatIn').focus(); } catch (er) { } }
+  } else if (e.type === 'hint') {
+    tre(TRE.hint, 3); sys('30초가 지나 첫 글자가 열렸어요. 이제부터 맞히면 2점 덜 받아요.');
+  } else if (e.type === 'correct') {
+    const who = e.p === ME ? '내가' : josa(nameOf(e.p), '이/가');
+    sys(`${who} 맞혔어요! +${e.pts}${e.afterHint ? ' (첫 글자 열린 뒤)' : ''} · 예언자 +${e.drawerPts}`, 'good');
+    if (e.p === ME) banner(`정답! +${e.pts}`, 1.4);
+    bump(e.p); bump(r.drawer);
+    tre(fmt(pickOne(TRE.correct, rand), tnameOf(e.p)), 2.5);
+    toolsSync();
+  } else if (e.type === 'report') {
+    if (e.valid) { sys('글자·숫자 신고가 맞아 이번 라운드 예언자 점수가 0이 됐어요.', 'tre'); tre(TRE.report, 3); }
+    else sys('트릴로니 교수가 구슬을 살펴봤어요. 글자나 숫자가 보이지 않아 신고가 받아들여지지 않았어요.', 'tre');
+  } else if (e.type === 'reveal') {
+    D.cur = null;
+    const strokes = r.drawer === ME ? D.strokes.map(s => ({ c: s.c, w: s.w, erase: s.erase, p: s.p.slice() })) : plan.map(s => ({ c: s.c, w: s.w, p: s.p.filter(q => q[2] <= r.drawT) })).filter(s => s.p.length);
+    const an = analyzeStrokes(strokes);
+    r.reading = prophecy(G, r, an, rand);
+    U.drawings.push({ round: r.round, drawer: r.drawer, word: r.word, strokes, empty: an.ink < 0.3, good: [], fun: [] });
+    showReveal(); tre(r.reading, revealLen(G), true);
+    sys(`정답은 '${curWord(G).w}' · ${r.endReason === 'all' ? '두 사람 모두 맞혔어요' : r.endReason === 'skip' ? '테스트로 라운드를 끝냈어요' : '60초가 끝났어요'}`);
+    addMsg(`<b style="color:#e2c9ff">트릴로니</b>${esc(r.reading)}`, 'sys tre');
+    toolsSync();
+  } else if (e.type === 'end') {
+    tre(TRE.end, 4);
+  }
+}
+function bump(p) { const el = document.querySelector(`.stu[data-p="${p}"] .sc`); if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 450); }
+
+function showPick() {
+  const r = G.rec; $('pickBox').hidden = false; $('pickTitle').textContent = '오늘 그릴 예언을 고르세요';
+  $('pickCards').innerHTML = r.cands.map((id, i) => { const w = wordById(id); return `<button class="card ${w.field}" data-i="${i}"><span><span class="kbd">${i + 1}</span> <span class="tag d${w.diff}">${DIFFS[w.diff]}</span></span><span class="wname">${esc(w.w)}</span>${w.desc ? `<span class="wdesc">${esc(w.desc)}</span>` : ''}<span class="tag ${w.field}">${FIELDS[w.field]}</span></button>`; }).join('');
+}
+$('pickCards').onclick = e => { const b = e.target.closest('.card'); if (!b || !G || G.phase !== 'pick' || G.rec.drawer !== ME) return; pickWord(G, +b.dataset.i); flushEvents(); };
+
+function showReveal() {
+  const r = G.rec; const w = wordById(r.word); $('revealBox').hidden = false;
+  $('revWord').textContent = '정답 · ' + w.w;
+  const rows = [];
+  for (const p of [0, 1, 2]) {
+    if (p === r.drawer) continue; const gs = r.guesses.find(x => x.p === p);
+    rows.push(gs ? `<span class="pos">${esc(nameOf(p))} +${gs.pts}</span> <small>(${gs.order === 0 ? '첫 번째' : '두 번째'}, ${gs.t.toFixed(1)}초${gs.afterHint ? ', 첫 글자 뒤' : ''})</small>` : `${esc(nameOf(p))} +0 <small>(못 맞힘)</small>`);
+  }
+  rows.push(`예언자 ${esc(nameOf(r.drawer))} +${r.drawerPts}${r.reported ? ' <small>(글자 신고로 0점)</small>' : ''}`);
+  $('revList').innerHTML = rows.map(x => `<div>${x}</div>`).join('');
+}
+
+// ---- 결과 ----
+function showResult() {
+  U.phase = 'result'; showScreen('result');
+  const me = G.players[ME]; const gr = grade(me.score);
+  $('resGrade').textContent = gr.g; $('resGradeName').textContent = `${gr.g} (${gr.name})`;
+  $('resScore').innerHTML = `내 점수 <b>${me.score}</b> / ${CFG.maxScore}점`;
+  $('resScale').textContent = GRADES.map(x => `${x.g} ${x.min === 0 ? '0' : x.min + (x.g === 'O' ? '~30' : '~' + (GRADES[GRADES.indexOf(x) - 1].min - 1))}`).join(' · ');
+  const rows = summary(G, ME).map(s => {
+    const what = s.role === '예언자' ? `내가 그림 · 맞힌 사람 ${s.nGuessed}명${s.reported ? ' (글자 신고로 0점)' : ''}` : s.guess ? `${s.guess.order === 0 ? '첫 번째로' : '두 번째로'} 맞힘 ${s.guess.t.toFixed(1)}초${s.guess.afterHint ? ' (첫 글자 뒤 −2)' : ''}` : '못 맞힘';
+    return `<tr><td>${s.round}라운드</td><td>${esc(nameOf(s.drawer))} · ${esc(s.word.w)} <span class="tag d${s.word.diff}">${DIFFS[s.word.diff]}</span></td><td>${what}</td><td>+${s.pts}</td></tr>`;
+  });
+  $('resTable').innerHTML = `<tr><th>라운드</th><th>예언자 · 제시어</th><th>나</th><th>점수</th></tr>${rows.join('')}<tr class="tot"><td>합계</td><td></td><td></td><td>${me.score}</td></tr>`;
+  $('resOthers').innerHTML = '함께한 학생: ' + [1, 2].map(p => `<b>${esc(nameOf(p))}</b> ${G.players[p].score}점 (${grade(G.players[p].score).g})`).join(' · ');
+  const rw = `수업 도장 1개, 기숙사 점수 +${gr.house} (${houseById(me.house).name}), 이벤트 재화 ${gr.coin}`;
+  $('resReward').innerHTML = (OPT.day === 'att'
+    ? `<div><b>일요일 출석 수업 보상:</b> ${rw}</div><div class="note">프로토라 실제로 주지는 않아요. 출석과 보상은 그날 처음 끝낸 판에만 (같은 날 다시 들으면 연습).</div>`
+    : `<div><b>연습 판이라 출석과 보상이 없어요.</b></div><div class="note">일요일 출석이었다면: ${rw}.</div>`) +
+    `<div class="note">예언 갤러리는 연습 판 그림도 걸리고, 걸린 그림의 주인은 칭호 '내면의 눈을 가진 학생'을 받아요. 메소·경험치·성장 재화는 주지 않아요.</div>`;
+  // NPC도 서로의 그림에 표시를 남김 (가안: 확률)
+  for (const d of U.drawings) for (const p of [1, 2]) { if (p === d.drawer || d.empty) continue; if (rand() < 0.35) d.good.push(p); if (rand() < 0.45) d.fun.push(p); }
+  buildRate(); galStore();
+}
+function buildRate() {
+  const box = $('rateCards'); box.innerHTML = '';
+  U.drawings.forEach((d, i) => {
+    const el = document.createElement('div'); el.className = 'rc';
+    const mine = d.drawer === ME; const w = wordById(d.word);
+    el.innerHTML = `<canvas width="340" height="340"></canvas><div class="cap"><b>${esc(w.w)}</b><br>${d.round}라운드 · ${esc(nameOf(d.drawer))}${d.empty ? ' · 빈 그림' : ''}</div>` +
+      (mine ? `<div class="got">받은 표시: 잘 그린 ${d.good.length} · 재미있는 ${d.fun.length}</div>`
+        : `<div class="rb"><button data-k="good" data-i="${i}" class="${d.good.includes(ME) ? 'on' : ''}" ${d.empty ? 'disabled' : ''}>잘 그린 ${d.good.length}</button><button data-k="fun" data-i="${i}" class="${d.fun.includes(ME) ? 'on' : ''}" ${d.empty ? 'disabled' : ''}>재미있는 ${d.fun.length}</button></div>`);
+    box.appendChild(el); drawThumb(el.querySelector('canvas'), d.strokes);
+  });
+}
+$('rateCards').onclick = e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return; const d = U.drawings[+b.dataset.i]; const arr = d[b.dataset.k];
+  const k = arr.indexOf(ME); if (k >= 0) arr.splice(k, 1); else arr.push(ME);
+  b.classList.toggle('on', k < 0); b.textContent = `${b.dataset.k === 'good' ? '잘 그린' : '재미있는'} ${arr.length}`; galStore();
+};
+
+// ---- 예언 갤러리 (이 브라우저에만, 한 주 단위로 저장) ----
+const GAL_KEY = 'maple-hp-divination-gallery-v1';
+let galMem = null;
+function weekKey(d = new Date()) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return `${t.getUTCFullYear()}-W${String(Math.ceil(((t - y0) / 864e5 + 1) / 7)).padStart(2, '0')}`;
+}
+function galLoad() {
+  let o = galMem;
+  try { const s = localStorage.getItem(GAL_KEY); if (s) o = JSON.parse(s); } catch (e) { }
+  if (!o || o.week !== weekKey() || !Array.isArray(o.items)) o = { week: weekKey(), items: [] };
+  return o;
+}
+function galSave(o) { galMem = o; try { localStorage.setItem(GAL_KEY, JSON.stringify(o)); } catch (e) { } }
+const packStrokes = ss => ss.map(s => { const pts = []; let last = null; for (const q of s.p) { if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < 0.01) continue; pts.push(+q[0].toFixed(3), +q[1].toFixed(3)); last = q; } return [s.c, s.w, s.erase ? 1 : 0, pts]; });
+const unpackStrokes = ss => ss.map(([c, w, e, pts]) => { const p = []; for (let i = 0; i < pts.length; i += 2) p.push([pts[i], pts[i + 1], 0]); return { c, w, erase: !!e, p }; });
+function galStore() {
+  if (!G) return; const o = galLoad(); if (!G.gid) G.gid = Date.now().toString(36) + Math.floor(rand() * 1e6).toString(36);
+  for (const d of U.drawings) {
+    const id = `${G.gid}-${d.round}`; const n = d.good.length + d.fun.length;
+    const i = o.items.findIndex(x => x.id === id);
+    if (d.empty || !n) { if (i >= 0) o.items.splice(i, 1); continue; }
+    const item = { id, word: d.word, by: d.drawer === ME ? '나' : nameOf(d.drawer), mine: d.drawer === ME, good: d.good.length, fun: d.fun.length, at: Date.now(), s: packStrokes(d.strokes) };
+    if (i >= 0) o.items[i] = Object.assign(o.items[i], item, { at: o.items[i].at }); else o.items.push(item);
+  }
+  o.items.sort((a, b) => (b.good + b.fun) - (a.good + a.fun) || b.at - a.at); o.items = o.items.slice(0, 40);
+  galSave(o);
+}
+function openGallery() {
+  const o = galLoad(); const top = o.items.slice(0, 10); const wall = $('galWall'); wall.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const it = top[i]; const el = document.createElement('div');
+    if (!it) { el.className = 'frame empty'; el.textContent = '빈 자리'; wall.appendChild(el); continue; }
+    el.className = 'frame' + (it.mine ? ' mine' : '');
+    el.innerHTML = `<canvas width="360" height="360"></canvas><b>${esc(wordById(it.word) ? wordById(it.word).w : '?')}</b><span>${esc(it.by)} · 잘 그린 ${it.good} · 재미있는 ${it.fun}</span>`;
+    wall.appendChild(el); drawThumb(el.querySelector('canvas'), unpackStrokes(it.s));
+  }
+  const mine = top.some(x => x.mine);
+  $('galNote').textContent = `${o.week} 주 · 표시를 많이 받은 그림 10장이 걸려요. 같은 파티원끼리 남긴 표시는 세지 않아요(프로토는 파티가 없고, 이 브라우저에서 한 판의 표시만 모아요). ` +
+    (mine ? "내 그림이 걸려 있어요! 칭호 '내면의 눈을 가진 학생' (프로토는 표시만)." : top.length ? '' : '아직 걸린 그림이 없어요. 수업을 마치고 그림 평가에서 표시를 남겨 보세요.');
+  $('gallery').hidden = false;
+}
+$('galleryBtn').onclick = openGallery; $('resGallery').onclick = openGallery; $('galClose').onclick = () => $('gallery').hidden = true;
+
+// ---- HUD ----
+const hud = { cache: {} };
+function setTxt(id, el, v) { if (hud.cache[id] !== v) { hud.cache[id] = v; el.textContent = v; } }
+function setHtml(id, el, v) { if (hud.cache[id] !== v) { hud.cache[id] = v; el.innerHTML = v; } }
+function buildStudents() {
+  $('stuList').innerHTML = G.players.map((p, i) => { const h = houseById(p.house); return `<div class="stu ${i === ME ? 'me' : ''}" data-p="${i}"><div class="tok" style="background:${h.c1};border-color:${h.c2}">${i === ME ? '나' : NPCS[p.npc].initial}</div><div class="nm">${esc(p.name)}<small>${h.name}${p.kind === 'npc' ? ' · NPC 학생' : ''}</small><span class="st"></span></div><div class="sc">0</div></div>`; }).join('');
+}
+function statusOf(p) {
+  if (U.phase !== 'game' && U.phase !== 'ending') return ['대기', ''];
+  const r = G.rec; if (!r) return ['대기', ''];
+  if (G.phase === 'pick') return p === r.drawer ? ['고르는 중', 'draw'] : ['기다리는 중', ''];
+  if (G.phase === 'draw') return p === r.drawer ? ['그리는 중', 'draw'] : r.guesses.some(x => x.p === p) ? ['맞힘', 'ok'] : ['생각하는 중', ''];
+  if (G.phase === 'reveal') return p === r.drawer ? ['예언자', 'draw'] : r.guesses.some(x => x.p === p) ? ['맞힘', 'ok'] : ['풀이 듣는 중', ''];
+  return ['대기', ''];
+}
+function hudUpdate() {
+  if (!G) return;
+  for (const el of document.querySelectorAll('.stu')) {
+    const p = +el.dataset.p; setTxt('sc' + p, el.querySelector('.sc'), String(G.players[p].score));
+    const [st, cls] = statusOf(p); const s = el.querySelector('.st'); setTxt('st' + p, s, st); if (s.className !== 'st ' + cls) s.className = 'st ' + cls;
+  }
+  const r = G.rec; const inGame = U.phase === 'game' || U.phase === 'ending';
+  setTxt('rnd', $('rnd'), inGame && r ? `${r.round} / ${CFG.rounds} 라운드` : U.phase === 'match' ? '매칭 중' : '수업 준비');
+  setTxt('dl', $('drawerLbl'), inGame && r ? `예언자 ${nameOf(r.drawer)}${isFogRound(G) ? ' · 흐린 수정 구슬' : ''}` : '');
+  // 남은 시간
+  const tm = $('timer'); let frac = 1, txt = '', cls = 'idle';
+  if (U.phase === 'match') { const left = Math.max(0, U.wait - U.t); frac = left / U.wait; txt = `매칭 ${Math.ceil(left)}초`; cls = 'pick'; }
+  else if (inGame && G.phase === 'pick') { const left = Math.max(0, CFG.pickTime - G.t); frac = left / CFG.pickTime; txt = `고르기 ${Math.ceil(left)}초`; cls = 'pick'; }
+  else if (inGame && G.phase === 'draw') { const left = Math.max(0, CFG.drawTime - G.t); frac = left / CFG.drawTime; txt = `${Math.ceil(left)}초`; cls = left <= 10 ? 'low' : ''; }
+  else if (inGame && G.phase === 'reveal') { const left = Math.max(0, revealLen(G) - G.t); frac = left / revealLen(G); txt = `풀이 ${Math.ceil(left)}초`; cls = 'pick'; }
+  tm.querySelector('i').style.width = (frac * 100).toFixed(1) + '%'; setTxt('tm', tm.querySelector('span'), txt || '—'); if (tm.className !== cls) tm.className = cls;
+  // 제시어와 힌트
+  let main = '', sub = '', isWord = false; const w = curWord(G);
+  if (inGame && r && w && (G.phase === 'draw' || G.phase === 'reveal')) {
+    if (r.drawer === ME || G.phase === 'reveal') { main = w.w; isWord = true; sub = (G.phase === 'reveal' ? '정답 · ' : '내 예언 · ') + `${FIELDS[w.field]} · ${DIFFS[w.diff]}${w.desc ? ' · ' + w.desc : ''}`; }
+    else { main = hintFor(w, G.hint); sub = `${letterCount(w)}글자` + (G.hint ? ' · 첫 글자가 열렸어요' : ` · ${Math.max(0, Math.ceil(CFG.hintAt - G.t))}초 뒤 첫 글자가 열려요`); }
+  } else if (inGame && r && G.phase === 'pick') { main = ''; sub = r.drawer === ME ? '제시어 3개 중 하나를 골라요' : `${nameOf(r.drawer)}의 차례`; }
+  setTxt('hm', $('hintMain'), main); setTxt('hs', $('hintSub'), sub); $('hintMain').classList.toggle('word', isWord);
+  if (U.phase === 'match') setTxt('ml', $('matchLeft'), `${Math.ceil(Math.max(0, U.wait - U.t))}초 안에 3명이 모이지 않으면 NPC 학생이 빈자리를 채워요`);
+  if (G.phase === 'reveal' && U.phase === 'game') setTxt('rn', $('revNext'), `${G.round < CFG.rounds ? '다음 라운드' : '성적표'}까지 ${Math.ceil(Math.max(0, revealLen(G) - G.t))}초 · Space로 넘기기`);
+}
+// 도구·입력칸·테스트 버튼 보이기
+function toolsSync() {
+  const inDraw = G && U.phase === 'game' && G.phase === 'draw'; const r = G && G.rec;
+  const meDraw = inDraw && r.drawer === ME; const meGuess = inDraw && r.drawer !== ME;
+  $('tools').style.display = meDraw ? 'flex' : 'none';
+  $('guessBar').style.display = meGuess ? 'flex' : 'none';
+  const done = meGuess && r.guesses.some(x => x.p === ME);
+  const inp = $('chatIn'); const canType = meGuess && !done; inp.disabled = !canType; $('chatSend').disabled = !canType;
+  inp.placeholder = !G || !r ? '수업이 시작되면 답을 쓸 수 있어요' : meDraw || (G.phase === 'pick' && r.drawer === ME) ? '예언자는 자기 라운드에 채팅을 쓸 수 없어요' : done ? '맞혔어요! 다른 학생을 기다려요' : canType ? '답을 쓰고 Enter' : '그리기가 시작되면 답을 쓸 수 있어요';
+  $('reportBtn').disabled = !meGuess || U.reported;
+  $('guessTip').textContent = done ? '맞혔어요! 다른 학생이 맞히거나 시간이 끝나면 풀이가 나와요' : '채팅으로 답을 써요 · 아무 키나 누르면 입력칸으로 가요';
+  $('testBox').style.display = OPT.test ? 'flex' : 'none';
+  $('tCorrect').disabled = !meDraw || r.guesses.length >= 2; $('tReport').disabled = !meDraw || r.reported; $('tSkip').disabled = !inDraw;
+  for (const b of $('colorBtns').children) b.classList.toggle('on', !D.eraser && +b.dataset.c === D.color);
+  for (const b of $('widthBtns').children) b.classList.toggle('on', +b.dataset.w === D.width);
+  $('eraserBtn').classList.toggle('on', D.eraser);
+}
+$('colorBtns').innerHTML = PEN.colors.map((c, i) => `<button class="sw" data-c="${i}" title="${c.name} (${i + 1})" aria-label="${c.name}" style="background:${c.hex}"></button>`).join('');
+$('widthBtns').innerHTML = PEN.widths.map((w, i) => `<button class="wd" data-w="${i}" title="${PEN.widthNames[i]} (${'ZXC'[i]})" aria-label="${PEN.widthNames[i]}"><i style="width:${4 + i * 5}px;height:${4 + i * 5}px"></i></button>`).join('');
+$('colorBtns').onclick = e => { const b = e.target.closest('.sw'); if (!b) return; D.color = +b.dataset.c; D.eraser = false; toolsSync(); };
+$('widthBtns').onclick = e => { const b = e.target.closest('.wd'); if (!b) return; D.width = +b.dataset.w; toolsSync(); };
+$('eraserBtn').onclick = () => { D.eraser = !D.eraser; toolsSync(); };
+$('clearBtn').onclick = () => clearAll();
+function clearAll() { if (!meDrawing()) return; D.strokes = []; D.cur = null; }
+$('reportBtn').onclick = () => { if (!G || G.phase !== 'draw' || U.reported) return; U.reported = true; reportLetters(G, false); flushEvents(); toolsSync(); };
+// 테스트 버튼
+$('tCorrect').onclick = () => { if (!meDrawing()) return; const p = [1, 2].find(q => !G.rec.guesses.some(x => x.p === q)); if (p != null) { sys(`(테스트) ${josa(nameOf(p), '이/가')} 맞힌 것으로 쳐요.`); markCorrect(G, p); flushEvents(); } };
+$('tReport').onclick = () => { if (!meDrawing()) return; reportLetters(G, true); flushEvents(); toolsSync(); };
+$('tSkip').onclick = () => { if (!G || G.phase !== 'draw') return; endDraw(G, 'skip'); flushEvents(); };
+
+// ---- 그리기 입력 ----
+const meDrawing = () => G && U.phase === 'game' && !U.paused && G.phase === 'draw' && G.rec.drawer === ME;
+function toStage(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / (r.width || 1280) * 1280, y: (e.clientY - r.top) / (r.height || 720) * 720 }; }
+function toBall(m) { let x = (m.x - BALL.x) / BALL.R, y = (m.y - BALL.y) / BALL.R; const d = Math.hypot(x, y), lim = 0.985; if (d > lim) { x *= lim / d; y *= lim / d; } return [x, y]; }
+cv.addEventListener('pointerdown', e => {
+  try { cv.focus(); } catch (er) { }
+  if (!meDrawing()) return; const m = toStage(e);
+  if (Math.hypot(m.x - BALL.x, m.y - BALL.y) > BALL.R) return;
+  const [x, y] = toBall(m); D.cur = { c: D.color, w: D.width, erase: D.eraser, p: [[x, y, G.t]] }; D.strokes.push(D.cur);
+  try { cv.setPointerCapture(e.pointerId); } catch (er) { }
+});
+cv.addEventListener('pointermove', e => {
+  if (!D.cur || !meDrawing()) return; const [x, y] = toBall(toStage(e)); const l = D.cur.p[D.cur.p.length - 1];
+  if (Math.hypot(x - l[0], y - l[1]) > 0.006) D.cur.p.push([x, y, G.t]);
+});
+const endStroke = () => { D.cur = null; };
+cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
+
+// ---- 답 채팅 ----
+$('chatForm').addEventListener('submit', e => {
+  e.preventDefault(); const inp = $('chatIn'); const text = inp.value.trim(); if (!text || !G) return; inp.value = '';
+  if (U.paused) return;
+  const r = submitGuess(G, ME, text);
+  if (r.res === 'correct') addMsg(`<b>나</b><span class="hid">${'●'.repeat([...text].length)}</span> <small>(정답이라 다른 사람에게는 가려 보여요)</small>`);
+  else if (r.res === 'near' || r.res === 'wrong') sayMsg(ME, text, r.res);
+  else if (r.res === 'blocked') sys('예언자는 자기 라운드에 채팅을 쓸 수 없어요.');
+  flushEvents(); toolsSync();
+});
+
+// ---- 키보드 ----
+addEventListener('keydown', e => {
+  if (!$('gallery').hidden) { if (e.code === 'Escape') $('gallery').hidden = true; return; }
+  if (!$('game').classList.contains('on') || !G) return;
+  if (e.code === 'Escape') { e.preventDefault(); togglePause(); return; }
+  if (U.paused) return;
+  const inInput = e.target && e.target.id === 'chatIn';
+  if (inInput) return;
+  const k = e.key;
+  if (G.phase === 'pick' && G.rec.drawer === ME && ['1', '2', '3'].includes(k)) { pickWord(G, +k - 1); flushEvents(); return; }
+  if (meDrawing()) {
+    if (['1', '2', '3', '4'].includes(k)) { D.color = +k - 1; D.eraser = false; toolsSync(); return; }
+    const lk = k.toLowerCase();
+    if (lk === 'e' || lk === 'ㄷ') { D.eraser = !D.eraser; toolsSync(); return; }
+    const wi = { z: 0, x: 1, c: 2, 'ㅋ': 0, 'ㅌ': 1, 'ㅊ': 2 }[lk]; if (wi != null) { D.width = wi; toolsSync(); return; }
+    if (e.code === 'Delete') { clearAll(); return; }
+    return;
+  }
+  if (G.phase === 'reveal' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); G.t = revealLen(G); return; }
+  if (G.phase === 'draw' && !$('chatIn').disabled && (e.code === 'Enter' || (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey))) { $('chatIn').focus(); }
+});
+function togglePause() {
+  if (U.phase === 'result' || !G) return; U.paused = !U.paused; $('pause').hidden = !U.paused; D.cur = null;
+  if (U.paused) try { $('chatIn').blur(); } catch (e) { }
+}
+$('pauseBtn').onclick = () => togglePause();
+$('resumeBtn').onclick = () => togglePause();
+$('quitBtn').onclick = () => { U.paused = false; $('pause').hidden = true; G = null; U.phase = 'idle'; showScreen('lobby'); };
+$('matchSkip').onclick = () => fillNpcs();
+$('startBtn').onclick = () => startGame();
+$('againBtn').onclick = () => startGame();
+$('exitBtn').onclick = () => { G = null; U.phase = 'idle'; showScreen('lobby'); };
+function focusCheck() { const on = $('game').classList.contains('on') && !document.hasFocus(); $('focusHint').hidden = !on; }
+addEventListener('focus', focusCheck); addEventListener('blur', focusCheck);
+
+// ---- 그리기 (매 프레임) ----
+function render() {
+  if (!G || !g) return;
+  const t = U.clock;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.drawImage(room, 0, 0, 1280, 720);
+  drawCandle(g, 470, 652, t, 0); drawCandle(g, 812, 652, t, 2);
+  drawStand(g, BALL.x, BALL.y, BALL.R);
+  drawBallBack(g, BALL.x, BALL.y, BALL.R);
+  // 획: 별도 투명 캔버스에 그린 뒤 구슬에 얹음 (지우개 때문)
+  const inRound = U.phase === 'game' || U.phase === 'ending';
+  if (inRound && G.rec && (G.phase === 'draw' || G.phase === 'reveal') && lg) {
+    const fog = isFogRound(G); const now = G.phase === 'draw' ? G.t : G.rec.drawT;
+    const S2 = layer.width / 2;
+    lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.clearRect(0, 0, layer.width, layer.height);
+    const strokes = G.rec.drawer === ME ? D.strokes : (plan || []);
+    // 풀이 때는 흐려진 선도 다시 또렷하게 보여 줌
+    drawStrokes(lg, strokes, S2, S2, S2, now, fog && G.phase === 'draw');
+    g.save(); g.beginPath(); g.arc(BALL.x, BALL.y, BALL.R, 0, 7); g.clip(); g.drawImage(layer, BALL.x - BALL.R, BALL.y - BALL.R, BALL.R * 2, BALL.R * 2); g.restore();
+  }
+  drawBallFront(g, BALL.x, BALL.y, BALL.R, t, inRound && isFogRound(G) && G.phase === 'draw' ? 1 : 0);
+  // 내가 그릴 때 붓 미리보기
+  if (meDrawing() && ptr.in) {
+    const r = (D.eraser ? PEN.eraser : PEN.widths[D.width]) * BALL.R / 2;
+    g.save(); g.strokeStyle = D.eraser ? 'rgba(60,30,90,.6)' : PEN.colors[D.color].hex; g.lineWidth = 1.5; g.setLineDash(D.eraser ? [3, 3] : []); g.beginPath(); g.arc(ptr.x, ptr.y, Math.max(2, r), 0, 7); g.stroke(); g.restore();
+  }
+  drawTrelawney(g, 56, 606, t, TRE_S.talkT > 0);
+}
+const ptr = { x: 0, y: 0, in: false };
+cv.addEventListener('pointermove', e => { const m = toStage(e); ptr.x = m.x; ptr.y = m.y; ptr.in = Math.hypot(m.x - BALL.x, m.y - BALL.y) <= BALL.R; });
+cv.addEventListener('pointerleave', () => { ptr.in = false; });
+
+// ---- 로비 그림: 수정 구슬에 부엉이가 그려졌다 흐려짐 ----
+let hero = null;
+function drawHero(dt) {
+  const c = $('heroCv'); const hg = c.getContext('2d'); if (!hg) return;
+  if (!hero) { hero = { t: 0, plan: npcDrawPlan('owl', Math.random, false), lay: newCanvas(360, 360) }; hero.end = hero.plan[hero.plan.length - 1].p.slice(-1)[0][2]; }
+  hero.t += dt; if (hero.t > hero.end + 3) { hero.t = 0; hero.plan = npcDrawPlan(pickOne(WORDS, Math.random).id, Math.random, false); hero.end = hero.plan[hero.plan.length - 1].p.slice(-1)[0][2]; }
+  const W = c.width, H = c.height; const gr = hg.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#3a1f4c'); gr.addColorStop(1, '#1b0e26'); hg.fillStyle = gr; hg.fillRect(0, 0, W, H);
+  for (let i = 0; i < 40; i++) { hg.fillStyle = `rgba(255,236,190,${0.15 + hashf(i + 7) * 0.4})`; hg.beginPath(); hg.arc(hashf(i) * W, hashf(i + 50) * H, 0.8 + hashf(i + 9) * 1.2, 0, 7); hg.fill(); }
+  const x = 500, y = 122, R = 102;
+  drawBallBack(hg, x, y, R);
+  const lgx = hero.lay.getContext('2d'); if (lgx) { lgx.clearRect(0, 0, 360, 360); drawStrokes(lgx, hero.plan, 180, 180, 170, hero.t, false); hg.drawImage(hero.lay, x - R, y - R, R * 2, R * 2); }
+  drawBallFront(hg, x, y, R, hero.t, 0);
+  hg.font = '700 30px Gaegu, cursive'; hg.fillStyle = 'rgba(250,244,255,.95)'; hg.fillText('구슬에 예언을 그리면', 30, 70); hg.fillText('모두가 맞혀요', 30, 106);
+  hg.font = '700 19px Gaegu, cursive'; hg.fillStyle = 'rgba(232,195,90,.9)'; hg.fillText('못 그린 그림일수록 그럴듯한 예언이 돼요', 30, 146);
+  hg.font = '13px "Noto Sans KR", sans-serif'; hg.fillStyle = 'rgba(200,185,220,.8)'; hg.fillText('3인 실시간 그림 맞히기 · 3라운드 · 약 4분', 30, 178);
+}
+
+// ---- 루프 ----
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  try {
+    update(dt);
+    if ($('game').classList.contains('on')) { render(); hudUpdate(); toolsSyncLight(); }
+    else if ($('lobby').classList.contains('on')) drawHero(dt);
+  } catch (err) { console.error(err); }
+  requestAnimationFrame(frame);
+}
+// 단계가 바뀔 때만 도구 상태를 다시 맞춤
+let lastSync = '';
+function toolsSyncLight() { const k = G ? `${U.phase}|${G.phase}|${G.round}|${G.rec ? G.rec.guesses.length : 0}|${U.paused}` : 'x'; if (k !== lastSync) { lastSync = k; toolsSync(); } }
+requestAnimationFrame(frame);
+// 자동 플레이 테스트(balance/sim/playtest.js)가 상태를 읽는 곳. 게임에는 영향 없음
+window.__divination = { get G() { return G; }, U, D, OPT };
+
+}
+</script>
+</body>
+</html>

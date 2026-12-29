@@ -11,6 +11,9 @@
  *   ::: cards 2          ### 카드 제목 {배지}  로 카드를 나눔, 숫자는 열 수
  *   ::: flow             예고 → 추적 → 회수   (→ 로 나눈 단계 띠)
  *   ::: details 제목     접힘 상자
+ *   ::: game 폴더이름     바로 플레이하는 게임 (public/games/<폴더이름>/index.html)
+ *                        첫 줄은 '제목 | 기기 | 시간', 다음 줄들은 '이름: 설명' 안내.
+ *                        폴더이름 뒤에 soon 을 붙이면 '제작 중' 자리로 표시
  *   :::                  지시문 닫기
  */
 
@@ -29,7 +32,8 @@ export type Block =
   | { type: "callout"; kind: CalloutKind; title: string; body: Block[] }
   | { type: "cards"; columns: number; cards: { title: string; badge: string; body: Block[] }[] }
   | { type: "flow"; steps: string[] }
-  | { type: "details"; summary: string; body: Block[] };
+  | { type: "details"; summary: string; body: Block[] }
+  | { type: "game"; id: string; ready: boolean; title: string; device: string; time: string; tips: { label: string; text: string }[] };
 
 export type CalloutKind = "note" | "key" | "warn" | "result";
 
@@ -240,6 +244,16 @@ function parseDirective(name: string, arg: string, inner: string[], used: Set<st
     }
     case "details":
       return { type: "details", summary: arg || "더 보기", body: parseLines(inner, used) };
+    case "game": {
+      const [id = "", flag = ""] = arg.split(/\s+/);
+      const lines = inner.map((l) => l.trim()).filter(Boolean);
+      const [title = "", device = "", time = ""] = (lines[0] ?? "").split("|").map((s) => s.trim());
+      const tips = lines.slice(1).map((l) => {
+        const at = l.indexOf(":");
+        return at < 0 ? { label: "", text: l } : { label: l.slice(0, at).trim(), text: l.slice(at + 1).trim() };
+      });
+      return { type: "game", id, ready: flag !== "soon", title, device, time, tips };
+    }
     default:
       return { type: "callout", kind: "note", title: "", body: parseLines(inner, used) };
   }
