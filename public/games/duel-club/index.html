@@ -50,6 +50,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .deckmini{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 .deckmini span{font-size:13px;padding:3px 8px;border-radius:6px;background:var(--spell);border:1px solid var(--gold2)}
 .deckmini span.sm{background:var(--summon)}.deckmini span.mp{border-color:var(--maple)}
+.deckmini span[data-c]{cursor:help}
+#tip{position:absolute;z-index:40;width:300px;display:none;pointer-events:none;background:#10142e;border:2px solid var(--gold);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.6);font-size:14px;line-height:1.45}
+#tip.on{display:block}#tip b{display:block;font-size:16px}#tip i{display:block;font-style:normal;font-size:12px;color:#ffe9b0;margin:2px 0 6px}#tip p{margin:0}#tip p+p{margin-top:4px;color:var(--muted)}
 .deckmini span.cp{background:#3b2a5a}.deckmini span.ar{background:#4a3416}
 details.test summary{cursor:pointer;color:var(--muted);font-size:14px}
 details.test label{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-top:8px;color:var(--muted)}
@@ -61,6 +64,7 @@ details.test input{width:90px;font:16px inherit;background:#10142e;color:#fff;bo
 #deck h2{margin:0;font-size:30px}
 .tabs{display:flex;gap:6px;margin:12px 0}
 .tabs button{border:1px solid var(--line);background:transparent;border-radius:8px 8px 0 0;padding:8px 14px;min-height:40px}
+.tabs .note{flex:1;align-self:center;margin-left:10px;font-size:12px;line-height:1.35;color:var(--muted)}
 .tabs button.on{background:rgba(231,196,109,.16);border-color:var(--gold)}
 #pool{height:560px;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-right:6px;align-content:start}
 .pcard{position:relative;text-align:left;border-radius:10px;padding:10px 10px 10px 44px;min-height:118px;background:linear-gradient(160deg,var(--spell),#141c42);border:2px solid var(--gold2)}
@@ -195,7 +199,7 @@ table.st thead th{color:var(--gold);font-weight:600}
   </div>
   <div style="display:flex;flex-direction:column;gap:14px">
     <div class="box"><h3>내 기숙사</h3><div class="seg" id="houseSeg"></div></div>
-    <div class="box"><h3>내 덱</h3><div class="deckmini" id="deckMini"></div><button class="btn small" id="toDeck">덱 편성</button></div>
+    <div class="box"><h3>내 덱</h3><div class="deckmini" id="deckMini"></div><div class="row" style="align-items:center"><button class="btn small" id="toDeck">카드 67장 보기 · 덱 편성</button><small style="color:var(--muted);font-size:12px">카드에 마우스를 올리면 효과가 나와요</small></div></div>
     <div class="box"><h3>AI 연습 상대</h3>
       <div class="seg" id="aiSeg"></div>
       <div class="seg" id="opSeg" style="margin-top:8px"></div>
@@ -243,6 +247,8 @@ table.st thead th{color:var(--gold);font-weight:600}
   <div id="focus">화면을 클릭하면 키보드 조작이 다시 켜져요</div>
 </section>
 
+<div id="tip" role="tooltip"></div>
+
 <section id="result" class="screen">
   <div>
     <h1 class="serif" id="resTitle">승리</h1>
@@ -283,7 +289,7 @@ const CARDS = [
   {id:'incarcerous', type:'spell', name:'인카서러스', mp:2, aim:'point', sum:'주변 적을 끌어모아 속박', proto:'0.4초 뒤 반경 110 적을 한 점으로, 피해 20, 속박 1.5초'},
   {id:'fountain', type:'spell', name:'홀리 파운틴', mp:3, aim:'self', maple:true, sum:'샘 설치, ↑로 회복 (내구도 3)', proto:'↑ 1번에 회복 70. 적 공격에 맞아도 내구도 -1'},
   {id:'stupefy', type:'spell', name:'스튜페파이', mp:3, aim:'wiz', sum:'피해·밀침, 부딪히면 둘 다 기절', proto:'피해 55, 넉백. 밀려나다 다른 유닛과 닿으면 둘 다 기절 1초'},
-  {id:'styx', type:'spell', name:'솔 헤카테 : 스틱스', mp:3, aim:'wiz', maple:true, sum:'속박, 풀릴 때 폭발', proto:'속박 1.5초, 풀릴 때 반경 60 피해 60'},
+  {id:'styx', type:'spell', name:'솔 헤카테 : 스틱스', mp:3, aim:'wiz', maple:true, sum:'속박, 풀릴 때 폭발', proto:'피해 15, 속박 1.5초, 풀릴 때 반경 60 피해 60'},
   {id:'expelliarmus', type:'spell', name:'엑스펠리아르무스', mp:3, aim:'wiz', sum:'무장 해제, 마법사면 핸드 2장 잃음', proto:'피해 40, 무장 해제 1초. 마법사가 맞으면 핸드 2장이 덱 뒤로'},
   {id:'patronum', type:'spell', name:'익스펙토 패트로눔', mp:3, aim:'pierce', sum:'관통, 맞힐수록 약해짐', proto:'피해 75, 관통마다 -10% (최소 50%)'},
   {id:'mist', type:'spell', name:'포이즌 미스트', mp:3, aim:'point', maple:true, sum:'독안개: 감속 + 지속 피해', proto:'반경 85, 4초. 안에 있으면 감속, 0.5초마다 피해 8'},
@@ -1571,7 +1577,7 @@ if (!validDeck(S.deck)) S.deck = clone(PRESETS[0]);
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function validDeck(d) { return d && Array.isArray(d.basics) && d.basics.length === 8 && d.basics.every(id => CARD[id] && ['spell','summon'].includes(CARD[id].type)) && new Set(d.basics).size === 8 && CARD[d.comp]?.type === 'comp' && CARD[d.arti]?.type === 'arti'; }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
-function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
+function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); hideTip(); }
 
 // ---- 화면 맞추기 ----
 function fit() { const st = $('stage'); const k = Math.min(innerWidth / 1280, innerHeight / 720); st.style.transform = `scale(${k})`; }
@@ -1583,8 +1589,8 @@ function renderLobby() {
   $('aiSeg').innerHTML = Object.entries(AI_LV).map(([k, v]) => `<button data-ai="${k}" class="${k === S.ai ? 'on' : ''}">${v.name}</button>`).join('');
   $('opSeg').innerHTML = [['random', '상대 덱 무작위'], ['preset', '상대 덱 추천 덱 중'], ['mirror', '내 덱과 같게']].map(([k, n]) => `<button data-op="${k}" class="${k === S.op ? 'on' : ''}">${n}</button>`).join('');
   const d = S.deck;
-  $('deckMini').innerHTML = d.basics.map(id => { const c = CARD[id]; return `<span class="${c.type === 'summon' ? 'sm' : ''} ${c.maple ? 'mp' : ''}">${c.mp} · ${esc(c.name)}</span>`; }).join('') +
-    `<span class="cp">동료 · ${esc(CARD[d.comp].name)}</span><span class="ar">기물 · ${esc(CARD[d.arti].name)}</span>`;
+  $('deckMini').innerHTML = d.basics.map(id => { const c = CARD[id]; return `<span data-c="${id}" class="${c.type === 'summon' ? 'sm' : ''} ${c.maple ? 'mp' : ''}">${c.mp} · ${esc(c.name)}</span>`; }).join('') +
+    `<span data-c="${d.comp}" class="cp">동료 · ${esc(CARD[d.comp].name)}</span><span data-c="${d.arti}" class="ar">기물 · ${esc(CARD[d.arti].name)}</span>`;
 }
 $('houseSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.house = +b.dataset.h; store.set('house', S.house); renderLobby(); };
 $('aiSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.ai = b.dataset.ai; store.set('ai', S.ai); renderLobby(); };
@@ -1604,7 +1610,7 @@ function cardHTML(c, sel) {
 }
 function renderDeck() {
   const d = S.draft;
-  $('tabs').innerHTML = TABS.map(([k, n]) => `<button data-t="${k}" class="${k === S.tab ? 'on' : ''}">${n}</button>`).join('');
+  $('tabs').innerHTML = TABS.map(([k, n]) => `<button data-t="${k}" class="${k === S.tab ? 'on' : ''}">${n}</button>`).join('') + '<small class="note">숫자는 카드 기본값이에요. 전투에서는 주문 피해에 1.4배, 소환물이 마법사에게 주는 피해에 0.7배가 곱해져요.</small>';
   $('pool').innerHTML = CARDS.filter(c => c.type === S.tab).map(c => cardHTML(c, d.basics.includes(c.id) || d.comp === c.id || d.arti === c.id)).join('');
   const n = d.basics.length;
   $('deckCount').innerHTML = `기본 카드 <b class="${n === 8 ? '' : 'bad'}">${n}</b> / 8 · 평균 MP <b>${n ? (d.basics.reduce((a, id) => a + CARD[id].mp, 0) / n).toFixed(1) : '-'}</b>`;
@@ -1752,6 +1758,33 @@ function placeKey(k) {
   const ps = sidePlats(0).sort((a, b) => a.y - b.y); const i = ps.indexOf(m.plat);
   const n = ps[clamp(i + (k === 'ArrowUp' ? -1 : 1), 0, ps.length - 1)]; m.plat = n; m.y = n.y; m.x = clamp(m.x, n.x1 + 6, Math.min(n.x2 - 6, CX - 14));
 }
+// ---- 카드 설명 풍선 ----
+function tipCard(t) {
+  if (!t || !t.closest) return null;
+  const m = t.closest('[data-c]'); if (m) return [m, CARD[m.dataset.c]];
+  if (!S.g) return null; const p = S.g.players[0];
+  const h = t.closest('.hcard'); if (h) return [h, CARD[h.dataset.s === 'copy' ? p.copyCard : p.hand[+h.dataset.s]]];
+  if (t.closest('#comp')) return [$('comp'), CARD[p.comp]];
+  if (t.closest('#arti')) return [$('arti'), CARD[p.arti]];
+  return null;
+}
+function tipHTML(c) {
+  const sub = c.type === 'comp' ? `동료 · 쿨타임 ${c.cd}초` : c.type === 'arti' ? '마법 기물 · 패시브' : `MP ${c.id === 'priori' ? '직전 주문만큼' : c.mp} · ${c.type === 'spell' ? '주문 · ' + AIM_NAME[c.aim] : '소환 · ' + c.move}`;
+  const body = c.type === 'comp' ? ['패시브: ' + c.pas, '액티브: ' + c.act] : [c.sum, c.proto].filter(Boolean);
+  return `<b>${esc(c.name)}</b><i>${esc(sub)}</i>${body.map(x => `<p>${esc(x)}</p>`).join('')}`;
+}
+function showTip(t) {
+  const f = tipCard(t), el = $('tip'); if (!f || !f[1]) return hideTip();
+  S.tip = {el: f[0], id: f[1].id}; el.innerHTML = tipHTML(f[1]); el.classList.add('on');
+  const st = $('stage').getBoundingClientRect(), k = st.width / 1280 || 1, r = f[0].getBoundingClientRect();
+  const x = (r.left + r.width / 2 - st.left) / k - el.offsetWidth / 2, top = (r.top - st.top) / k - el.offsetHeight - 10;
+  el.style.left = clamp(x, 8, 1272 - el.offsetWidth) + 'px'; el.style.top = (top < 8 ? (r.bottom - st.top) / k + 10 : top) + 'px';
+}
+function hideTip() { S.tip = null; $('tip').classList.remove('on'); }
+document.addEventListener('pointerover', e => { if (tipCard(e.target)) showTip(e.target); else hideTip(); });
+document.addEventListener('pointerleave', hideTip);
+document.addEventListener('click', e => { if (!e.target.closest('[data-c]')) hideTip(); });
+
 $('cv').addEventListener('mousemove', e => {
   if (!UI.aim || !UI.aim.place) return;
   const r = $('cv').getBoundingClientRect(); const mx = (e.clientX - r.left) / r.width * 1280 - OX, my = (e.clientY - r.top) / r.height * 548;
@@ -1796,6 +1829,7 @@ function hud() {
     setOnce('h' + i, hs[i], 'innerHTML', html);
     hs[i].className = `hcard ${c.type === 'summon' ? 'summon' : ''} ${c.maple ? 'maple' : ''} ${cost > p.mp || !canCast(g, 0) ? 'no' : ''} ${UI.aim && UI.aim.slot === i ? 'aim' : ''} ${cost < c.mp ? 'cheap' : cost > c.mp && id !== 'priori' ? 'dear' : ''}`;
   }
+  if (S.tip && S.tip.el.classList.contains('hcard')) { const f = tipCard(S.tip.el); if (!f || !f[1]) hideTip(); else if (f[1].id !== S.tip.id) showTip(S.tip.el); }
   const cc = $('copyc');
   if (p.copyCard) { cc.style.display = 'flex'; setOnce('cp', cc, 'innerHTML', `<span class="c">0</span>${esc(CARD[p.copyCard].name)}<span class="a">복제</span><span class="k">키 6</span>`); cc.className = `hcard ${UI.aim && UI.aim.slot === 'copy' ? 'aim' : ''}`; cc.style.display = 'flex'; }
   else cc.style.display = 'none';
