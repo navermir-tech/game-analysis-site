@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>천문학 수업 프로토타입</title>
+<meta name="claude:search" content="천문학 수업 웹게임 프로토타입: 메이플스토리 × 해리 포터 콜라보 요일 수업. 시니스트라 교수가 준 이번 주 별자리 아티팩트에 실제 스타포스 확률로 별을 다는 3분 1인 강화 미니게임. 스타캐치, 멈출지 더 누를지 고르는 판단, 파괴, 별 개수로 O·E·A·P·D·T 성적.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 자정의 천문탑 꼭대기. 조용한 밤하늘 아래서 한 번 더 누를지 고민하는 손끝의 긴장
+COLOUR and TYPE: 깊은 남색 밤하늘 + 금색 별, 스타포스 창은 짙은 남보라 패널. Gowun Batang(제목·숫자) + Noto Sans KR
+LAYOUT: 1280×720 고정 무대를 화면에 맞춰 축소 (iframe에 그대로 넣기 위함). 왼쪽 아티팩트, 오른쪽 스타포스 창
+*/
+:root{--ink:#eef1ff;--muted:#a9b0d6;--line:rgba(200,210,255,.22);--gold:#f2c94c;--gold2:#c9962b;--panel:#161c3f;--panel2:#1d2550;--ok:#7fe3a4;--warn:#ffb35c;--bad:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#05070f;color:var(--ink);font:16px/1.45 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{cursor:default;opacity:.45}
+#wrap{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:absolute;left:50%;top:50%;margin:-360px 0 0 -640px;width:1280px;height:720px;flex:none;transform-origin:center center;overflow:hidden;border-radius:6px;background:radial-gradient(120% 100% at 30% 0%,#1d2a63 0%,#0d1433 55%,#070a1c 100%);box-shadow:0 20px 80px rgba(0,0,0,.6)}
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block}
+.ttl,h1,h2,#step,#timeTxt,#resGrade{font-family:"Gowun Batang","Nanum Myeongjo",serif;font-weight:700}
+.btn{background:linear-gradient(#2c376e,#1d2550);border:1px solid var(--line);border-radius:10px;padding:10px 18px;min-height:44px;font-weight:600;transition:transform .08s,border-color .15s}
+.btn:hover:not(:disabled){border-color:var(--ink)}.btn:active:not(:disabled){transform:translateY(1px)}
+.btn.gold{background:linear-gradient(#ffe08a,#d39c2f);color:#2a1a00;border-color:#ffeeb0}
+.btn.big{min-height:58px;font-size:21px}
+.btn.small{min-height:34px;padding:5px 12px;font-size:14px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:8px 12px;min-height:40px;font-size:14px}
+.seg button.on{border-color:var(--gold);background:rgba(242,201,76,.16);color:#fff}
+.seg.sm button{min-height:30px;padding:3px 9px;font-size:13px}
+.box{border:1px solid var(--line);border-radius:14px;padding:14px 18px;background:rgba(8,12,34,.55)}
+.box h3{margin:0 0 8px;font-size:15px;color:var(--gold);font-weight:700}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+.kbd{display:inline-block;border:1px solid #7b84b8;border-bottom-width:3px;border-radius:6px;padding:0 6px;font-size:12px;color:#fff;background:#232c5c;margin:0 2px;line-height:1.5;font-weight:600}
+.btn.gold .kbd{background:rgba(255,255,255,.35);color:#2a1a00;border-color:#8a6214}
+.note{color:var(--muted);font-size:13px;margin:8px 0 0}
+
+/* 로비 */
+#lobby{padding:30px 46px;grid-template-columns:1.15fr .85fr;gap:30px}
+#lobby.on{display:grid}
+#lobby .lcol,#lobby .rcol{display:flex;flex-direction:column;gap:12px}
+#lobby .rcol{overflow-y:auto;max-height:660px;padding-right:4px}
+#lobby h1{font-size:56px;line-height:1;margin:0;color:#fff;text-shadow:0 0 22px rgba(242,201,76,.35)}
+#lobby .sub{color:var(--muted);margin:0;font-size:14px}
+.hero{height:200px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.hero canvas{width:100%;height:100%;display:block}
+.rules{margin:0;padding-left:18px;font-size:14px;color:#d6dbf5;display:flex;flex-direction:column;gap:3px}
+.rules b{color:#fff}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:14px;color:var(--muted)}
+.keys b{color:var(--ink);font-weight:600;white-space:nowrap}
+#signBox{display:flex;gap:12px;align-items:center;font-size:14px}
+#signBox canvas{width:64px;height:64px;border-radius:10px;background:#0b1130;flex:none}
+#signBox b{display:block;font-size:16px}
+#signBox small{color:var(--muted)}
+.gtab{border-collapse:collapse;width:100%;font-size:13.5px}
+.gtab th,.gtab td{padding:3px 8px;border-bottom:1px solid var(--line);text-align:center}
+.gtab th{color:var(--muted);font-weight:600}
+.gtab td:first-child{text-align:left;font-weight:700}
+.gtab tr.on td{background:rgba(242,201,76,.18);color:#fff}
+.gtab.small{font-size:12px}.gtab.small td,.gtab.small th{padding:1px 5px}
+details.test summary,details.rt summary{cursor:pointer;color:var(--muted);font-size:14px}
+details.test label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;margin-top:7px;color:var(--muted)}
+details.test input[type=checkbox]{width:20px;height:20px}
+details.test select{background:#1d2550;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px}
+details.rt{margin-top:8px}
+details.rt table{margin-top:6px}
+
+
+/* 게임 */
+#cv{position:absolute;inset:0;width:1280px;height:720px;display:block}
+#hud-top{position:absolute;left:0;right:0;top:0;height:64px;display:grid;grid-template-columns:1fr 300px 1fr;gap:18px;align-items:center;padding:0 22px;background:linear-gradient(rgba(10,14,38,.95),rgba(10,14,38,.6));border-bottom:1px solid var(--line)}
+#cls{display:flex;align-items:baseline;gap:10px}
+#cls b{font-size:20px}#cls span{color:var(--muted);font-size:14px}
+#cls em{font-style:normal;font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid var(--gold);color:var(--gold)}
+#cls em.prac{border-color:var(--muted);color:var(--muted)}
+#clock{text-align:center}
+#timeTxt{font-size:28px;line-height:1}
+#timeBar{position:relative;height:8px;border-radius:4px;background:#0a0f28;border:1px solid var(--line);overflow:hidden;margin-top:4px}
+#timeBar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#8fb6ff,#d7e4ff)}
+#clock.low #timeTxt{color:var(--bad)}#clock.low #timeBar i{background:var(--bad);animation:blink .5s steps(2) infinite}
+#clock.off{opacity:.5}
+@keyframes blink{50%{opacity:.35}}
+#signHud{text-align:right}#signHud small{display:block;color:var(--muted);font-size:12px}#signHud b{font-size:18px}
+#say{position:absolute;left:140px;top:618px;width:460px;min-height:62px;padding:8px 14px;border-radius:14px;background:rgba(240,243,255,.95);color:#1a1f3d;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#say::before{content:"";position:absolute;left:-12px;top:22px;border:8px solid transparent;border-right:12px solid rgba(240,243,255,.95);border-left:0}
+#say b{display:block;font-size:12px;color:#3b4f8f}
+#say.pop{animation:pop .25s ease-out}
+@keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+#banner{position:absolute;left:40px;width:560px;top:280px;text-align:center;font:700 52px "Gowun Batang",serif;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.45),0 0 26px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .2s}
+#banner.on{opacity:1}
+#banner.s{color:#ffe58a}#banner.f{color:#c9d2ff}#banner.d{color:#ff8a8a}
+#banner small{display:block;font:600 18px "Noto Sans KR",sans-serif;color:#fff;margin-top:4px}
+
+/* 스타포스 창 */
+#sf{position:absolute;left:636px;top:78px;width:620px;height:628px;border-radius:16px;background:linear-gradient(#1a2150,#111739);border:1px solid rgba(200,210,255,.3);box-shadow:0 10px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);padding:12px 20px;display:flex;flex-direction:column;gap:9px}
+.sfHead{font-weight:700;color:var(--gold);font-size:16px;display:flex;justify-content:space-between;align-items:baseline}
+.sfHead small{color:var(--muted);font-weight:400;font-size:13px}
+#stars{display:grid;grid-template-rows:repeat(2,26px);gap:5px;justify-content:center;padding:8px 0;border-radius:10px;background:rgba(0,0,0,.25)}
+#stars .r{display:flex;gap:2px;align-items:center}
+#stars .r i{display:block;width:24px;height:24px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:#2c3462}
+#stars .r i.on{background:linear-gradient(#fff1b0,#f2c94c 55%,#c98a1c)}
+#stars .r i.nx{background:#4b5596;animation:blink 1s steps(2) infinite}
+#stars .r .gap{width:10px}
+#stars .r i.pop{animation:starpop .45s ease-out}
+@keyframes starpop{0%{transform:scale(1.9)}100%{transform:scale(1)}}
+#step{display:flex;justify-content:center;align-items:center;gap:16px;font-size:34px;line-height:1}
+#step i{font-style:normal;color:var(--gold);font-size:26px}
+#stepTo{color:#ffe58a}
+#rates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rt{border-radius:10px;padding:5px 10px;background:rgba(0,0,0,.25);border:1px solid var(--line);text-align:center}
+.rt small{display:block;color:var(--muted);font-size:12px}
+.rt b{font-size:22px;font-variant-numeric:tabular-nums}
+.rt.s b{color:var(--ok)}.rt.f b{color:#c9d2ff}.rt.d b{color:var(--bad)}
+.rt.d.zero b{color:var(--muted)}
+#rateNote{font-size:12.5px;color:var(--muted);text-align:center;min-height:18px;margin-top:-4px}
+#catchBox{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+#catchBox.on{border-color:var(--gold);box-shadow:0 0 16px rgba(242,201,76,.3)}
+#catchBox.off{opacity:.45}
+#catchLab{font-size:13px;color:var(--muted)}
+#cbar{position:relative;height:30px;border-radius:15px;background:linear-gradient(90deg,#0c1130,#1a2358,#0c1130);border:1px solid var(--line)}
+#czone{position:absolute;top:2px;bottom:2px;left:40%;width:20%;border-radius:12px;background:rgba(242,201,76,.28);border:1px solid rgba(242,201,76,.8)}
+#cstar{position:absolute;top:1px;width:28px;height:28px;margin-left:-14px;left:0;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:linear-gradient(#fff,#ffe17a 60%,#f0a630)}
+#cbar.hit{box-shadow:0 0 18px rgba(127,227,164,.8);border-color:var(--ok)}
+#cbar.miss{box-shadow:0 0 14px rgba(255,107,107,.6);border-color:var(--bad)}
+#opts{display:flex;gap:22px;font-size:14px;color:#d6dbf5;justify-content:center}
+#opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
+#opts input{width:18px;height:18px}
+#opts .dis{color:var(--muted);cursor:default}
+#preview{padding:6px 10px 4px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+#pvBar{display:grid;grid-template-columns:10fr 5fr 2fr 3fr 11fr;gap:3px}
+#pvBar div{border-radius:6px;padding:3px 4px;text-align:center;font-size:12px;line-height:1.2;background:rgba(255,255,255,.05);color:var(--muted);border:1px solid transparent}
+#pvBar div b{display:block;font-size:16px;color:#d6dbf5}
+#pvBar div.on{background:linear-gradient(#ffe08a,#d39c2f);color:#2a1a00;border-color:#ffeeb0}
+#pvBar div.on b{color:#2a1a00}
+#pvBar div.t.on{background:linear-gradient(#ff8a8a,#b33b3b);color:#fff}
+#pvTxt{text-align:center;font-size:14px;margin-top:5px}
+#pvTxt b{color:var(--gold)}
+#btns{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:auto}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(3,5,15,.6)}
+.overlay[hidden]{display:none}
+.overlay .box{background:#141a3d;text-align:center;min-width:380px;padding:22px 26px}
+.overlay h2{margin:0 0 8px;font-size:30px}
+.overlay p{margin:0 0 16px;color:var(--muted)}
+#focusHint{position:absolute;left:320px;transform:translateX(-50%);top:84px;background:rgba(0,0,0,.75);padding:8px 16px;border-radius:999px;font-size:14px}
+
+/* 결과 */
+#result{padding:30px 46px;grid-template-columns:1fr 1fr;gap:30px}
+#result.on{display:grid}
+.rleft,.rright{display:flex;flex-direction:column;gap:12px}
+#resHead{display:flex;align-items:center;gap:22px}
+#resGrade{font-size:120px;line-height:1;color:var(--gold);text-shadow:0 0 30px rgba(242,201,76,.45);min-width:100px;text-align:center}
+#resGrade.T{color:var(--bad);text-shadow:0 0 30px rgba(255,107,107,.4)}
+#resName{display:block;font-size:30px}
+#resSub{display:block;color:var(--muted);font-size:15px;margin-top:4px}
+#resCv{width:560px;height:200px;border-radius:14px;border:1px solid var(--line);display:block}
+#resTable{border-collapse:collapse;width:100%;font-size:15px}
+#resTable td{padding:5px 10px;border-bottom:1px solid var(--line)}
+#resTable td:first-child{color:var(--muted)}
+#resTable td:last-child{text-align:right;font-weight:600}
+#resReward{font-size:14.5px;display:flex;flex-direction:column;gap:4px}
+#resReward .note{margin:2px 0 0}
+#resReward b{color:#fff}
+#resLog{margin:0;max-height:118px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#d6dbf5;white-space:pre-wrap;background:#0b1028;border-radius:8px;padding:6px 10px;-webkit-user-select:text;user-select:text}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+
+<section id="lobby" class="screen on">
+  <div class="lcol">
+    <h1 class="ttl">천문학 수업</h1>
+    <p class="sub">메이플스토리 × 해리 포터 · 시니스트라 교수 · 별자리 아티팩트에 스타포스로 별 달기 · 3분 1인 · 게임성 검증용 프로토타입</p>
+    <div class="hero"><canvas id="heroCv" width="680" height="200"></canvas></div>
+    <div class="box">
+      <h3>규칙 한눈에</h3>
+      <ul class="rules">
+        <li>아티팩트는 <b>0성</b>에서 시작해 <b>30성</b>까지. 강화 비용은 없고 확률은 실제 스타포스와 같아요.</li>
+        <li><b>15성까지는 파괴가 없어요.</b> 그 위부터는 실패해도 별은 그대로지만, 일정 확률로 <b>파괴</b>돼요.</li>
+        <li>스타캐치: 움직이는 별을 가운데 칸에서 멈추면 이번 강화의 성공 확률 <b>×1.05</b>.</li>
+        <li>그만하고 싶을 때 <b>과제로 제출</b>. 그때의 별 개수로 성적이 정해져요. 파괴되면 바로 T.</li>
+        <li>제한 시간 <b>3분</b>. 시간이 끝나거나 중간에 나가면 그때의 별로 제출해요.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>조작</h3>
+      <div class="keys">
+        <b><span class="kbd">Space</span> 또는 클릭</b><span>강화 (누르면 스타캐치가 떠요)</span>
+        <b><span class="kbd">Space</span></b><span>스타캐치: 움직이는 별 멈추기</span>
+        <b>제출 버튼</b><span>지금 별로 과제 제출 · <span class="kbd">Esc</span> 일시정지</span>
+      </div>
+    </div>
+  </div>
+  <div class="rcol">
+    <div class="box"><h3>오늘 들을 수업</h3><div class="seg" id="modeSeg"></div><p class="note" id="modeNote"></p></div>
+    <div class="box"><h3>이번 주 별자리</h3><div id="signBox"></div></div>
+    <div class="box"><h3>성적 (제출한 별 기준)</h3><table class="gtab" id="lobbyGrades"></table></div>
+    <button class="btn gold big" id="startBtn">수업 시작</button>
+    <details class="box test"><summary>테스트 설정</summary>
+      <label>게임 속도 <span class="seg sm" id="speedSeg"></span></label>
+      <label>이번 주 별자리 <select id="signSel"></select></label>
+      <label>시작 별 <span class="seg sm" id="startSeg"></span></label>
+      <label>제한 시간 3분 <input type="checkbox" id="timerChk" checked></label>
+      <label>스타캐치 늘 성공 <input type="checkbox" id="catchChk"></label>
+      <label>자동 플레이 (봇이 강화) <span class="seg sm" id="autoSeg"></span></label>
+      <label>오늘 출석 기록 <button class="btn small" id="resetAtt">지우기</button></label>
+      <details class="rt"><summary>강화 확률표 보기</summary><table class="gtab small" id="rateTab"></table></details>
+    </details>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <canvas id="cv"></canvas>
+  <div id="hud-top">
+    <div id="cls"><b>천문학</b><span>오로라 시니스트라 교수</span><em id="clsMode"></em></div>
+    <div id="clock"><div id="timeTxt">3:00</div><div id="timeBar"><i></i></div></div>
+    <div id="signHud"><small>이번 주 별자리</small><b id="signName"></b></div>
+  </div>
+  <div id="say"><b>시니스트라 교수</b><span id="sayTxt"></span></div>
+  <div id="banner"></div>
+
+  <div id="sf">
+    <div class="sfHead">스타포스 강화 <small id="artName"></small></div>
+    <div id="stars"></div>
+    <div id="step"><span id="stepFrom">0성</span><i>→</i><span id="stepTo">1성</span></div>
+    <div id="rates">
+      <div class="rt s"><small>성공</small><b id="rS"></b></div>
+      <div class="rt f"><small>실패 (유지)</small><b id="rF"></b></div>
+      <div class="rt d"><small>파괴</small><b id="rD"></b></div>
+    </div>
+    <div id="rateNote"></div>
+    <div id="catchBox">
+      <div id="catchLab">스타캐치</div>
+      <div id="cbar"><div id="czone"></div><div id="cstar"></div></div>
+      <button class="btn small" id="stopBtn">멈추기 <span class="kbd">Space</span></button>
+    </div>
+    <div id="opts">
+      <label><input type="checkbox" id="noCatch"> 스타캐치 해제</label>
+      <label class="dis" title="메소가 들지 않는 파괴 방지는 누구나 늘 켜서 위험이 사라지므로 이 수업에는 없어요"><input type="checkbox" disabled> 파괴 방지 <small>(이 수업에는 없어요)</small></label>
+    </div>
+    <div id="preview"><div id="pvBar"></div><div id="pvTxt"></div></div>
+    <div id="btns">
+      <button class="btn gold big" id="enhBtn">강화 <span class="kbd">Space</span></button>
+      <button class="btn big" id="subBtn">과제로 제출</button>
+    </div>
+  </div>
+
+  <div id="confirm" class="overlay" hidden><div class="box"><h2 id="cfTitle"></h2><p id="cfSub"></p><div class="row"><button class="btn gold" id="cfYes">제출하기 <span class="kbd">Enter</span></button><button class="btn" id="cfNo">더 강화하기 <span class="kbd">Esc</span></button></div></div></div>
+  <div id="pause" class="overlay" hidden><div class="box"><h2>일시정지</h2><p class="note">일시정지 동안은 시간이 멈춰요 (프로토 가안)</p><div class="row"><button class="btn gold" id="resumeBtn">계속하기</button><button class="btn" id="quitBtn">나가기 (지금 별로 제출)</button></div></div></div>
+  <div id="focusHint" hidden>화면을 한 번 클릭하면 키보드로 조작할 수 있어요</div>
+</section>
+
+<section id="result" class="screen">
+  <div class="rleft">
+    <div id="resHead"><span id="resGrade"></span><div><b id="resName"></b><small id="resSub"></small></div></div>
+    <canvas id="resCv" width="560" height="200"></canvas>
+    <table id="resTable"></table>
+  </div>
+  <div class="rright">
+    <div class="box"><h3>성적표</h3><table class="gtab" id="resGrades"></table></div>
+    <div class="box"><h3>보상</h3><div id="resReward"></div></div>
+    <div class="box"><h3>강화 기록</h3><pre id="resLog"></pre></div>
+    <div class="row"><button class="btn gold" id="againBtn">다시 하기</button><button class="btn" id="exitBtn">로비로</button></div>
+  </div>
+</section>
+
+</div></div>
+
+<script>
+"use strict";
+{
+// ===== 수치와 데이터 (기획서 천문학 수업. 수치가 없는 곳은 프로토 가안) =====
+const CFG = {
+  maxStar: 30,          // 수업 규칙 1: 0성에서 30성까지
+  timeLimit: 180,       // 수업 규칙 7: 제한 시간 3분
+  catchMul: 1.05,       // 수업 규칙 3: 스타캐치 성공 시 성공 확률 ×1.05
+  // 스타캐치 (가안: 실제 게임의 속도·칸 너비 수치가 기획서에 없음)
+  catchPeriod: 1.1,     // 별이 왼쪽→오른쪽→왼쪽 한 바퀴(초)
+  catchZone: 0.20,      // 가운데 칸 너비(막대 길이 대비). 보통 솜씨(타이밍 오차 약 0.05초)면 약 70% 성공
+  catchOpen: 0.2,       // 강화를 누르고 별이 움직이기 시작할 때까지(초)
+  reveal: 0.7,          // 결과(성공·실패) 보여 주는 시간(초). 이 동안 다음 강화는 못 누름
+  shatter: 1.8,         // 파괴 연출(초) 뒤 결과 화면
+  intro: 2.2,           // 교수가 아티팩트를 건네는 연출(초)
+};
+
+// 강화 확률 (기획서 표 그대로: 2025년 3월 개편 이후 스타포스 기본 확률)
+// RATES[n] = n성 → n+1성 시도의 [성공, 실패(유지), 파괴]
+const RATES = (() => {
+  const r = [];
+  const low = [0.95, 0.90, 0.85, 0.85, 0.80, 0.75, 0.70, 0.65, 0.60, 0.55, 0.50, 0.45, 0.40, 0.35, 0.30]; // 0→1 ~ 14→15
+  for (const s of low) r.push([s, +(1 - s).toFixed(4), 0]);
+  const hi = [
+    [0.30, 0.679, 0.021], [0.30, 0.679, 0.021],           // 15→16, 16→17
+    [0.15, 0.782, 0.068], [0.15, 0.782, 0.068],           // 17→18, 18→19
+    [0.15, 0.765, 0.085],                                 // 19→20
+    [0.30, 0.595, 0.105],                                 // 20→21
+    [0.15, 0.7225, 0.1275],                               // 21→22
+    [0.15, 0.68, 0.17],                                   // 22→23
+    [0.10, 0.72, 0.18], [0.10, 0.72, 0.18], [0.10, 0.72, 0.18], // 23→24 ~ 25→26
+    [0.07, 0.744, 0.186],                                 // 26→27
+    [0.05, 0.76, 0.19],                                   // 27→28
+    [0.03, 0.776, 0.194],                                 // 28→29
+    [0.01, 0.792, 0.198],                                 // 29→30
+  ];
+  return r.concat(hi);
+})();
+
+// 성적 (기획서 성적 표)
+const GRADES = [
+  { id: 'O', name: '우수', min: 20, max: 30, house: 50, coin: 30, range: '20성 이상' },
+  { id: 'E', name: '기대 이상', min: 17, max: 19, house: 40, coin: 25, range: '17~19성' },
+  { id: 'A', name: '합격', min: 15, max: 16, house: 30, coin: 20, range: '15~16성' },
+  { id: 'P', name: '미흡', min: 10, max: 14, house: 20, coin: 15, range: '10~14성' },
+  { id: 'D', name: '형편없음', min: 0, max: 9, house: 10, coin: 15, range: '0~9성' },
+  { id: 'T', name: '트롤', min: -1, max: -1, house: 5, coin: 15, range: '파괴' },
+];
+const TITLE_STAR = 22; // 22성 이상 제출: 칭호 '별을 헤아리는 학생'
+
+// 별자리 아티팩트 (기획서 표). pts는 별자리 선의 별 자리(0~1), edges 11개 = 20성부터 30성까지 하나씩 이어짐 (모양은 프로토 가안으로 단순화)
+const SIGNS = [
+  { name: '처녀자리', art: '처녀자리의 밀 이삭 화관', motif: "가장 밝은 별 스피카의 뜻이 '밀 이삭'", kind: 'wreath', col: '#e9d27a',
+    pts: [[.12,.30],[.24,.22],[.36,.30],[.46,.24],[.58,.34],[.70,.28],[.82,.40],[.60,.52],[.48,.62],[.36,.74],[.68,.70],[.86,.62]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[4,7],[7,8],[8,9],[7,10],[10,11]] },
+  { name: '천칭자리', art: '천칭자리의 놋쇠 저울', motif: '호그와트 1학년 준비물인 놋쇠 저울', kind: 'scales', col: '#d8a54a',
+    pts: [[.50,.14],[.30,.30],[.70,.30],[.18,.50],[.42,.50],[.58,.52],[.82,.50],[.22,.72],[.38,.70],[.62,.72],[.78,.70],[.50,.86]], edges: [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6],[3,7],[4,8],[5,9],[6,10],[0,11]] },
+  { name: '전갈자리', art: '전갈자리의 독침 브로치', motif: '전갈의 꼬리', kind: 'brooch', col: '#e07a6a',
+    pts: [[.14,.20],[.22,.30],[.16,.40],[.30,.36],[.40,.42],[.48,.52],[.54,.64],[.62,.76],[.74,.82],[.84,.76],[.88,.64],[.80,.58]], edges: [[0,1],[1,2],[1,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,11]] },
+  { name: '궁수자리', art: '궁수자리의 켄타우로스 활', motif: '궁수자리는 활을 든 켄타우로스. 원작의 켄타우로스는 별을 읽는 종족이다', kind: 'bow', col: '#9fc7e8',
+    pts: [[.20,.20],[.30,.34],[.22,.50],[.30,.66],[.20,.80],[.48,.50],[.62,.40],[.74,.30],[.86,.22],[.66,.60],[.80,.70],[.56,.78]], edges: [[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[6,7],[7,8],[5,9],[9,10],[9,11]] },
+  { name: '염소자리', art: '염소자리의 뿔피리', motif: '염소의 뿔', kind: 'horn', col: '#c8b08a',
+    pts: [[.12,.26],[.26,.22],[.40,.24],[.54,.20],[.70,.22],[.86,.28],[.80,.44],[.70,.58],[.58,.70],[.44,.66],[.30,.52],[.18,.40]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,11]] },
+  { name: '물병자리', art: '물병자리의 물병', motif: '별빛이 흘러나오는 물병', kind: 'jug', col: '#7fc4e6',
+    pts: [[.16,.18],[.28,.26],[.40,.20],[.50,.30],[.44,.44],[.56,.52],[.48,.64],[.60,.72],[.52,.84],[.70,.62],[.82,.72],[.88,.86]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11]] },
+  { name: '물고기자리', art: '물고기자리의 어항', motif: '메이플 아쿠아리움의 물고기 두 마리가 헤엄치는 어항', kind: 'bowl', col: '#8fd7c4',
+    pts: [[.14,.24],[.22,.16],[.30,.26],[.22,.34],[.30,.46],[.40,.58],[.52,.70],[.64,.62],[.74,.56],[.84,.50],[.90,.60],[.80,.66]], edges: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10]] },
+  { name: '양자리', art: '양자리의 황금 양털', motif: '그리스 신화의 황금 양털', kind: 'fleece', col: '#f0c74a',
+    pts: [[.16,.40],[.30,.32],[.44,.30],[.58,.34],[.70,.42],[.80,.54],[.84,.68],[.60,.50],[.48,.58],[.36,.62],[.24,.58],[.40,.46]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[3,7],[7,8],[8,9],[9,10],[8,11]] },
+  { name: '황소자리', art: '황소자리의 뿔잔', motif: '황소의 뿔', kind: 'cup', col: '#e6a06a',
+    pts: [[.12,.16],[.26,.30],[.38,.42],[.50,.50],[.62,.42],[.76,.30],[.90,.18],[.50,.64],[.40,.76],[.60,.78],[.30,.88],[.72,.88]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[3,7],[7,8],[7,9],[8,10],[9,11]] },
+  { name: '쌍둥이자리', art: '쌍둥이자리의 양면 거울', motif: '원작에서 시리우스가 해리에게 준 양면 거울', kind: 'mirror', col: '#c9d3ee',
+    pts: [[.30,.14],[.28,.30],[.26,.46],[.24,.62],[.20,.80],[.70,.14],[.72,.30],[.74,.46],[.76,.62],[.80,.80],[.40,.30],[.60,.30]], edges: [[0,1],[1,2],[2,3],[3,4],[5,6],[6,7],[7,8],[8,9],[1,10],[10,11],[11,6]] },
+  { name: '게자리', art: '게자리의 집게 잉크병', motif: '게의 집게', kind: 'ink', col: '#b49be0',
+    pts: [[.50,.50],[.50,.30],[.40,.18],[.62,.16],[.34,.62],[.22,.74],[.14,.62],[.66,.62],[.78,.74],[.86,.62],[.50,.72],[.50,.88]], edges: [[0,1],[1,2],[1,3],[0,4],[4,5],[5,6],[0,7],[7,8],[8,9],[0,10],[10,11]] },
+  { name: '사자자리', art: '사자자리의 갈기 깃펜', motif: '사자 갈기. 그리핀도르의 상징', kind: 'quill', col: '#f09a4a',
+    pts: [[.22,.38],[.18,.24],[.28,.14],[.40,.18],[.42,.30],[.34,.44],[.48,.52],[.62,.50],[.78,.46],[.88,.60],[.66,.66],[.50,.70]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[5,6],[6,7],[7,8],[8,9],[9,10]] },
+];
+
+// 시니스트라 교수의 한마디 (12번 요소)
+const LINES = {
+  intro: ['이번 주 별자리는 {sign}예요. {art}에 별을 달아 와요.', '오늘 과제는 {art}. 멈출 때를 잘 고르는 것도 실력이에요.'],
+  success: ['좋아요, 별이 하나 늘었어요.', '순조로워요.', '별빛이 조금 더 밝아졌네요.'],
+  success15: ['15성! 여기까지는 누구나 와요. 이제부터가 진짜예요.'],
+  successHigh: ['오, 위험한 구간을 넘겼어요.', '대담하네요. 별이 또 붙었어요.', '여기서 멈춰도 훌륭한 과제예요.'],
+  success20: ['20성이라니! 별자리 선이 이어지기 시작했어요.', '훌륭해요. 천문탑에서도 보기 드문 별이에요.', '감탄스러워요. 하늘이 응답하고 있어요.'],
+  success22: ['22성! 천문탑 기록판에 이름을 올릴 만해요.'],
+  fail: ['아쉽네요, 별은 그대로예요.', '이번엔 별이 붙지 않았어요. 다시 해 봐요.', '실패해도 별은 남아 있어요.'],
+  failHigh: ['휴, 부서지지는 않았어요.', '아슬아슬했어요. 별은 그대로예요.'],
+  destroy: ['괜찮아요. 별은 부서져도 하늘은 그대로예요.', '이런… 별가루가 됐네요. 출석은 인정할게요.', '아티팩트는 부서졌지만, 도전한 용기는 남아요.'],
+  catchOk: ['스타캐치 성공!'],
+  submit: ['잘 받았어요. 성적을 매겨 볼게요.'],
+  timeout: ['시간이 다 됐어요. 지금 별로 받을게요.'],
+};
+
+const PROF = { name: '오로라 시니스트라', short: '시', col: '#3b4f8f' };
+
+if (typeof module !== 'undefined') module.exports = { CFG, RATES, GRADES, TITLE_STAR, SIGNS, LINES, PROF };
+
+// ===== 규칙 (화면과 분리: node 시뮬에서도 같은 코드가 돈다) =====
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function gauss(rand) { let u = 0; while (u === 0) u = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand()); }
+
+// 이번 강화의 [성공, 실패(유지), 파괴]. 스타캐치에 성공하면 성공 ×1.05, 실패·파괴는 남은 몫 안에서 같은 비율로 줄어든다
+function adjRates(star, caught) {
+  const [s, f, d] = RATES[star];
+  if (!caught) return [s, f, d];
+  const s2 = Math.min(1, s * CFG.catchMul); const k = (1 - s) > 0 ? (1 - s2) / (1 - s) : 0;
+  return [s2, f * k, d * k];
+}
+
+// 스타캐치: 별이 막대 왼쪽 끝(0)에서 출발해 오른쪽(1)으로 갔다가 돌아온다. t는 별이 움직이기 시작한 뒤 흐른 시간
+function catchPos(t) { const ph = ((t / CFG.catchPeriod) % 1 + 1) % 1; return ph < 0.5 ? ph * 2 : 2 - ph * 2; }
+function catchHit(t) { return Math.abs(catchPos(t) - 0.5) <= CFG.catchZone / 2; }
+// 별이 가운데를 지나는 k번째(1부터) 시각
+function catchCenterTime(k) { return CFG.catchPeriod * (0.25 + 0.5 * (k - 1)); }
+
+function gradeOf(stars, destroyed) {
+  if (destroyed) return GRADES.find(g => g.id === 'T');
+  return GRADES.find(g => g.id !== 'T' && stars >= g.min && stars <= g.max);
+}
+// 다음 성적과 남은 별 (O면 null)
+function nextGrade(stars) {
+  const order = ['D', 'P', 'A', 'E', 'O']; const cur = gradeOf(stars, false); const i = order.indexOf(cur.id);
+  if (i >= order.length - 1) return null;
+  const ng = GRADES.find(g => g.id === order[i + 1]); return { grade: ng, need: ng.min - stars };
+}
+
+function newRun(o = {}) {
+  const start = clamp(o.startStar | 0, 0, CFG.maxStar);
+  return {
+    sign: o.sign | 0, mode: o.mode || 'attend', stars: start, startStar: start, best: start, destroyed: false,
+    attempts: 0, succ: 0, fail: 0, catchTries: 0, catchHits: 0,
+    time: 0, timeLimit: o.timeLimit == null ? CFG.timeLimit : o.timeLimit, // 0이면 제한 없음(테스트용)
+    ended: false, endReason: null, log: [],
+  };
+}
+
+// 강화 한 번. caught: 스타캐치 성공 여부 (null이면 스타캐치를 끈 강화)
+function enhance(run, caught, rand) {
+  if (run.ended || run.destroyed || run.stars >= CFG.maxStar) return null;
+  const from = run.stars; const rates = adjRates(from, !!caught);
+  if (caught != null) { run.catchTries++; if (caught) run.catchHits++; }
+  const r = rand(); let res;
+  if (r < rates[0]) res = 'success'; else if (r < rates[0] + rates[2]) res = 'destroy'; else res = 'fail';
+  run.attempts++;
+  if (res === 'success') { run.stars++; run.succ++; run.best = Math.max(run.best, run.stars); }
+  else if (res === 'fail') run.fail++;
+  else { run.destroyed = true; }
+  const ev = { n: run.attempts, t: +run.time.toFixed(1), from, to: run.stars, res, caught, rates };
+  run.log.push(ev);
+  if (res === 'destroy') endRun(run, 'destroy');
+  return ev;
+}
+
+function endRun(run, reason) {
+  if (run.ended) return; run.ended = true; run.endReason = reason;
+  const g = gradeOf(run.stars, run.destroyed); run.grade = g.id;
+}
+// reason: 'submit'(제출 버튼) · 'timeout'(시간 끝) · 'quit'(중간에 나감) — 모두 그때의 별로 제출 (수업 규칙 7)
+function submitRun(run, reason = 'submit') { endRun(run, reason); return gradeOf(run.stars, run.destroyed); }
+
+// 시간 흐르기. 시간이 끝나면 지금 별로 자동 제출하고 true
+function tickRun(run, dt) {
+  if (run.ended) return false;
+  run.time += dt;
+  if (run.timeLimit > 0 && run.time >= run.timeLimit) { run.time = run.timeLimit; submitRun(run, 'timeout'); return true; }
+  return false;
+}
+function timeLeft(run) { return run.timeLimit > 0 ? Math.max(0, run.timeLimit - run.time) : Infinity; }
+
+// 성적 보상 (프로토는 실제로 주지 않고 안내만)
+function rewardsFor(run) {
+  const g = gradeOf(run.stars, run.destroyed); const out = { grade: g, stamp: 1, house: g.house, coin: g.coin, chair: false, title: false, board: true };
+  if (!run.destroyed && run.stars >= 20) out.chair = true;
+  if (!run.destroyed && run.stars >= TITLE_STAR) out.title = true;
+  return out;
+}
+
+// 이번 주 별자리: 9월 1일이 1주 차(처녀자리), 그 뒤 7일마다 다음 별자리 (가안)
+function signForDate(d) {
+  const y = d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1;
+  const start = new Date(y, 8, 1); const w = Math.floor((d - start) / (7 * 864e5));
+  return ((w % 12) + 12) % 12;
+}
+
+// ===== 봇 (밸런스 시뮬과 테스트용 자동 플레이) =====
+// 스타캐치 솜씨 = 가운데를 지나는 순간에 대한 누름 타이밍 오차(초, 정규분포 표준편차). sd=null이면 스타캐치를 끄고 강화
+const BOTS = {
+  off: { name: '스타캐치 끔', sd: null },
+  poor: { name: '서툼', sd: 0.10 },
+  normal: { name: '보통', sd: 0.053 },
+  good: { name: '능숙', sd: 0.033 },
+  perfect: { name: '늘 성공', sd: 0 },
+};
+
+// 별이 가운데를 1번째나 2번째로 지날 때를 노려 누른다. 누른 시각(별이 움직이기 시작한 뒤 초)
+function botCatchPress(bot, rand) {
+  const k = rand() < 0.6 ? 1 : 2;
+  return Math.max(0.03, catchCenterTime(k) + gauss(rand) * bot.sd);
+}
+// 결과를 보고 다음 강화를 누르기까지 생각하는 시간(초)
+function botThink(rand) { return 0.2 + rand() * 0.6; }
+// 멈출지: target성이 되면 제출. target>=30이면 파괴나 시간 끝까지 계속
+function botWantsMore(target, run) { return run.stars < Math.min(target, CFG.maxStar); }
+
+// ===== 그림 (캔버스에 직접 그리는 단순한 도형만) =====
+const hashf = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const SKY = Array.from({ length: 170 }, (_, i) => ({ x: hashf(i) , y: hashf(i + 500), r: 0.5 + hashf(i + 900) * 1.4, p: hashf(i + 1300) * 6.28, s: 0.6 + hashf(i + 1700) * 2 }));
+
+function shade(hex, k) { // k>0 밝게, k<0 어둡게
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  const f = v => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k));
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+function metal(g, col, x0, y0, x1, y1) { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, shade(col, 0.55)); gr.addColorStop(0.45, col); gr.addColorStop(1, shade(col, -0.45)); return gr; }
+
+function drawSky(g, w, h, t, ox = 0, oy = 0) {
+  const gr = g.createLinearGradient(0, oy, 0, oy + h); gr.addColorStop(0, '#0a1030'); gr.addColorStop(0.6, '#142057'); gr.addColorStop(1, '#232f6e');
+  g.fillStyle = gr; g.fillRect(ox, oy, w, h);
+  // 은하수 띠
+  g.save(); g.globalAlpha = 0.16; const mw = g.createLinearGradient(ox, oy + h, ox + w, oy); mw.addColorStop(0.3, 'rgba(160,170,255,0)'); mw.addColorStop(0.5, 'rgba(200,190,255,1)'); mw.addColorStop(0.7, 'rgba(160,170,255,0)');
+  g.fillStyle = mw; g.fillRect(ox, oy, w, h); g.restore();
+  for (const s of SKY) {
+    const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.s + s.p));
+    g.globalAlpha = a; g.fillStyle = '#fff'; g.beginPath(); g.arc(ox + s.x * w, oy + s.y * h, s.r, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+// 천문탑 난간과 망원경 (일반 사물)
+function drawTower(g, t) {
+  g.save();
+  g.fillStyle = '#0a0d22'; g.fillRect(0, 586, 620, 134);
+  g.fillStyle = '#151a3a'; g.fillRect(0, 578, 620, 12);
+  for (let x = 10; x < 620; x += 34) { g.fillStyle = '#151a3a'; g.fillRect(x, 548, 10, 34); g.beginPath(); g.arc(x + 5, 548, 7, Math.PI, 0); g.fill(); }
+  g.fillStyle = '#1b2148'; g.fillRect(0, 540, 620, 8);
+  // 망원경
+  g.translate(540, 520); g.strokeStyle = '#3a3f66'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(-22, 62); g.moveTo(0, 0); g.lineTo(22, 62); g.moveTo(0, 0); g.lineTo(0, 64); g.stroke();
+  g.rotate(-0.62); g.fillStyle = metal(g, '#b48a3c', 0, -10, 0, 10); g.beginPath(); g.roundRect(-46, -9, 96, 18, 5); g.fill();
+  g.fillStyle = metal(g, '#d6b060', 0, -13, 0, 13); g.beginPath(); g.roundRect(42, -13, 22, 26, 4); g.fill();
+  g.restore();
+}
+
+function drawConstellation(g, sign, x, y, w, h, lit, t, alpha = 1) {
+  const P = sign.pts.map(([px, py]) => [x + px * w, y + py * h]);
+  g.save(); g.globalAlpha = alpha;
+  // 아직 안 이어진 선은 아주 흐린 점선
+  g.setLineDash([3, 7]); g.strokeStyle = 'rgba(200,210,255,.14)'; g.lineWidth = 1.2;
+  sign.edges.forEach(([a, b], i) => { if (i < lit) return; g.beginPath(); g.moveTo(...P[a]); g.lineTo(...P[b]); g.stroke(); });
+  g.setLineDash([]);
+  sign.edges.forEach(([a, b], i) => {
+    if (i >= lit) return;
+    g.strokeStyle = 'rgba(255,226,140,.9)'; g.lineWidth = 2.4; g.shadowColor = '#ffd76a'; g.shadowBlur = 12;
+    g.beginPath(); g.moveTo(...P[a]); g.lineTo(...P[b]); g.stroke();
+  });
+  g.shadowBlur = 0;
+  P.forEach(([px, py], i) => {
+    const on = sign.edges.some(([a, b], k) => k < lit && (a === i || b === i));
+    const tw = 0.7 + 0.3 * Math.sin(t * 2 + i);
+    g.fillStyle = on ? '#fff3c4' : 'rgba(220,226,255,.75)'; g.globalAlpha = alpha * (on ? 1 : 0.55 * tw);
+    g.beginPath(); g.arc(px, py, on ? 4 : 2.6, 0, 7); g.fill();
+    if (on) { g.globalAlpha = alpha * 0.35 * tw; g.beginPath(); g.arc(px, py, 10, 0, 7); g.fill(); }
+  });
+  g.restore();
+}
+
+// 아티팩트: stars가 많을수록 밝게 빛남
+function drawArtifact(g, sign, cx, cy, size, stars, t) {
+  const glow = 0.15 + 0.85 * (stars / 30);
+  g.save(); g.translate(cx, cy);
+  // 뒤쪽 빛
+  const rr = 70 + 90 * glow; const gl = g.createRadialGradient(0, 0, 10, 0, 0, rr * size);
+  gl.addColorStop(0, `rgba(255,236,170,${0.15 + 0.5 * glow})`); gl.addColorStop(1, 'rgba(255,236,170,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(0, 0, rr * size, 0, 7); g.fill();
+  if (stars >= 15) { // 빛줄기
+    g.save(); g.rotate(t * 0.15); g.globalAlpha = 0.12 + 0.2 * glow; g.fillStyle = '#ffe9a8';
+    for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.lineTo(0, -(rr + 30) * size); g.fill(); }
+    g.restore();
+  }
+  g.scale(size, size);
+  g.shadowColor = `rgba(255,230,150,${0.3 + 0.6 * glow})`; g.shadowBlur = 8 + 30 * glow;
+  ART[sign.kind](g, sign.col, t);
+  g.shadowBlur = 0;
+  // 반짝이
+  const n = Math.floor(stars / 3);
+  for (let i = 0; i < n; i++) {
+    const a = hashf(i + 40) * 6.28 + t * 0.3, d = 40 + hashf(i + 80) * 50; const k = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.7);
+    sparkle(g, Math.cos(a) * d, Math.sin(a) * d * 0.8, 3 + 4 * k, k);
+  }
+  g.restore();
+}
+function sparkle(g, x, y, r, a) {
+  g.save(); g.globalAlpha = a; g.fillStyle = '#fff8d8'; g.beginPath();
+  g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill(); g.restore();
+}
+function star5(g, x, y, r, rot = -Math.PI / 2) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5, rr = i % 2 ? r * 0.42 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); }
+
+// 별자리마다 아티팩트 모양 (대략 -80~80 안)
+const ART = {
+  wreath(g, c) { // 밀 이삭 화관
+    for (let i = 0; i < 22; i++) { const a = i / 22 * 6.28; g.save(); g.translate(Math.cos(a) * 58, Math.sin(a) * 46); g.rotate(a + 1.2); g.fillStyle = metal(g, c, -6, -12, 6, 12); g.beginPath(); g.ellipse(0, 0, 6, 15, 0, 0, 7); g.fill(); g.restore(); }
+    g.strokeStyle = shade(c, -0.4); g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, 58, 46, 0, 0, 7); g.stroke();
+    for (let k = 0; k < 2; k++) { const s = k ? 1 : -1; for (let i = 0; i < 6; i++) { g.fillStyle = metal(g, '#f3dc8a', 0, 0, 8, 8); g.beginPath(); g.ellipse(s * (10 + i * 7), -54 - i * 3, 4, 7, s * 0.6, 0, 7); g.fill(); } }
+    star5(g, 0, -52, 9); g.fillStyle = '#fff6c8'; g.fill();
+  },
+  scales(g, c) { // 놋쇠 저울
+    g.fillStyle = metal(g, c, -40, 60, 40, 76); g.beginPath(); g.roundRect(-40, 62, 80, 14, 5); g.fill();
+    g.fillStyle = metal(g, c, -5, -60, 5, 60); g.fillRect(-5, -54, 10, 116);
+    g.fillStyle = metal(g, c, -70, -60, 70, -50); g.beginPath(); g.roundRect(-72, -58, 144, 8, 4); g.fill();
+    g.beginPath(); g.arc(0, -60, 9, 0, 7); g.fill();
+    g.strokeStyle = shade(c, 0.3); g.lineWidth = 1.5;
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 66, -52); g.lineTo(s * 48, 6); g.moveTo(s * 66, -52); g.lineTo(s * 84, 6); g.stroke(); g.fillStyle = metal(g, c, s * 40, 4, s * 90, 20); g.beginPath(); g.ellipse(s * 66, 8, 26, 9, 0, 0, Math.PI); g.fill(); }
+  },
+  brooch(g, c) { // 독침 브로치
+    g.strokeStyle = metal(g, c, -60, -60, 60, 60); g.lineWidth = 9; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-10, 20); g.bezierCurveTo(-60, 10, -70, -50, -20, -62); g.bezierCurveTo(10, -68, 30, -46, 22, -30); g.stroke();
+    g.fillStyle = shade(c, -0.2); g.beginPath(); g.moveTo(22, -40); g.lineTo(40, -32); g.lineTo(18, -22); g.closePath(); g.fill();
+    g.fillStyle = metal(g, '#d6b060', -40, -20, 40, 60); g.beginPath(); g.ellipse(10, 34, 40, 30, 0, 0, 7); g.fill();
+    g.fillStyle = metal(g, c, 0, 14, 20, 54); g.beginPath(); g.ellipse(10, 34, 28, 20, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(2, 26, 9, 5, -0.5, 0, 7); g.fill();
+  },
+  bow(g, c) { // 활
+    g.strokeStyle = metal(g, c, -20, -80, 20, 80); g.lineWidth = 8; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-20, -74); g.quadraticCurveTo(50, 0, -20, 74); g.stroke();
+    g.strokeStyle = 'rgba(240,240,255,.8)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-20, -74); g.lineTo(-20, 74); g.stroke();
+    g.strokeStyle = metal(g, '#d6b060', -70, 0, 70, 0); g.lineWidth = 3; g.beginPath(); g.moveTo(-60, 0); g.lineTo(70, 0); g.stroke();
+    g.fillStyle = '#e8eefc'; g.beginPath(); g.moveTo(80, 0); g.lineTo(66, -7); g.lineTo(66, 7); g.closePath(); g.fill();
+    g.fillStyle = c; g.beginPath(); g.moveTo(-60, 0); g.lineTo(-70, -8); g.lineTo(-54, 0); g.lineTo(-70, 8); g.fill();
+    g.fillStyle = metal(g, '#d6b060', 0, -10, 20, 10); g.beginPath(); g.roundRect(4, -12, 12, 24, 4); g.fill();
+  },
+  horn(g, c) { // 뿔피리
+    g.fillStyle = metal(g, c, -70, -40, 70, 50);
+    g.beginPath(); g.moveTo(-70, -30); g.quadraticCurveTo(10, 60, 72, -40); g.lineTo(60, -54); g.quadraticCurveTo(6, 20, -62, -44); g.closePath(); g.fill();
+    g.fillStyle = shade(c, -0.5); g.beginPath(); g.ellipse(66, -47, 9, 13, 0.6, 0, 7); g.fill();
+    g.strokeStyle = metal(g, '#d6b060', 0, 0, 10, 10); g.lineWidth = 5; for (const k of [-38, -4, 30]) { g.beginPath(); g.moveTo(k, -12 + Math.abs(k) * 0.4); g.lineTo(k + 6, 10 + Math.abs(k) * 0.1); g.stroke(); }
+    g.fillStyle = '#d6b060'; g.beginPath(); g.arc(-68, -37, 6, 0, 7); g.fill();
+  },
+  jug(g, c, t) { // 물병
+    g.fillStyle = metal(g, c, -50, -60, 50, 70);
+    g.beginPath(); g.moveTo(-14, -60); g.lineTo(14, -60); g.lineTo(12, -36); g.quadraticCurveTo(58, -20, 44, 30); g.quadraticCurveTo(30, 72, 0, 72); g.quadraticCurveTo(-30, 72, -44, 30); g.quadraticCurveTo(-58, -20, -12, -36); g.closePath(); g.fill();
+    g.strokeStyle = shade(c, -0.3); g.lineWidth = 6; g.beginPath(); g.arc(46, -6, 22, -1.6, 1.2); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-20, 10, 8, 26, 0.2, 0, 7); g.fill();
+    for (let i = 0; i < 7; i++) { const k = ((t * 0.6 + i / 7) % 1); sparkle(g, -16 - k * 50, -60 + k * k * 120, 4 - k * 2, 1 - k); }
+  },
+  bowl(g, c, t) { // 어항 (평범한 물고기 두 마리)
+    g.fillStyle = 'rgba(160,220,255,.18)'; g.strokeStyle = 'rgba(220,240,255,.8)'; g.lineWidth = 3;
+    g.beginPath(); g.arc(0, 4, 66, -0.75, Math.PI + 0.75); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(90,170,230,.35)'; g.beginPath(); g.arc(0, 4, 63, 0.05, 3.09); g.fill();
+    g.strokeStyle = 'rgba(220,240,255,.9)'; g.beginPath(); g.ellipse(0, -44, 44, 7, 0, 0, 7); g.stroke();
+    for (const [k, col] of [[0, c], [1, '#f3a25a']]) {
+      const x = Math.sin(t * 0.8 + k * 3) * 30, y = 18 + k * 18, dir = Math.cos(t * 0.8 + k * 3) > 0 ? 1 : -1;
+      g.save(); g.translate(x, y); g.scale(dir, 1); g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, 14, 8, 0, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(-12, 0); g.lineTo(-24, -8); g.lineTo(-24, 8); g.closePath(); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(7, -2, 1.8, 0, 7); g.fill(); g.restore();
+    }
+  },
+  fleece(g, c) { // 황금 양털
+    g.fillStyle = metal(g, c, -70, -50, 70, 50);
+    g.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; g.moveTo(Math.cos(a) * 52 + 18, Math.sin(a) * 34); g.arc(Math.cos(a) * 52, Math.sin(a) * 34, 18, 0, 7); } g.fill();
+    g.beginPath(); g.ellipse(0, 0, 54, 36, 0, 0, 7); g.fill();
+    g.strokeStyle = shade(c, -0.35); g.lineWidth = 2; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(-36 + (i % 3) * 36, -14 + Math.floor(i / 3) * 14, 7, 0.5, 5); g.stroke(); }
+    g.strokeStyle = '#8a5a2b'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -36); g.quadraticCurveTo(0, -70, 16, -74); g.stroke();
+  },
+  cup(g, c) { // 뿔잔
+    g.fillStyle = metal(g, c, -40, -70, 50, 40);
+    g.beginPath(); g.moveTo(-40, -64); g.quadraticCurveTo(-34, 10, 22, 34); g.quadraticCurveTo(36, 30, 30, 16); g.quadraticCurveTo(-4, -10, 34, -64); g.closePath(); g.fill();
+    g.fillStyle = metal(g, '#d6b060', -40, -70, 40, -58); g.beginPath(); g.ellipse(-3, -64, 37, 9, 0, 0, 7); g.fill();
+    g.fillStyle = '#4a1c22'; g.beginPath(); g.ellipse(-3, -64, 31, 6, 0, 0, 7); g.fill();
+    g.fillStyle = metal(g, '#d6b060', -30, 40, 30, 74); g.fillRect(-4, 30, 8, 34); g.beginPath(); g.ellipse(0, 68, 30, 8, 0, 0, 7); g.fill();
+  },
+  mirror(g, c) { // 양면 거울
+    for (const s of [-1, 1]) {
+      g.save(); g.translate(s * 34, 0); g.rotate(s * 0.12);
+      g.fillStyle = metal(g, c, -30, -60, 30, 60); g.beginPath(); g.roundRect(-30, -62, 60, 112, 10); g.fill();
+      const mg = g.createLinearGradient(-22, -54, 22, 40); mg.addColorStop(0, '#e9f1ff'); mg.addColorStop(0.5, '#8ea7d8'); mg.addColorStop(1, '#d6e2ff');
+      g.fillStyle = mg; g.beginPath(); g.roundRect(-22, -54, 44, 96, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-12, -40); g.lineTo(8, -20); g.moveTo(-14, -22); g.lineTo(-2, -10); g.stroke();
+      g.restore();
+    }
+  },
+  ink(g, c) { // 집게 잉크병
+    g.fillStyle = 'rgba(40,30,80,.9)'; g.beginPath(); g.moveTo(-36, -20); g.lineTo(36, -20); g.quadraticCurveTo(50, 50, 30, 60); g.lineTo(-30, 60); g.quadraticCurveTo(-50, 50, -36, -20); g.fill();
+    g.fillStyle = metal(g, c, -20, -46, 20, -20); g.beginPath(); g.roundRect(-18, -44, 36, 26, 5); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(-20, 18, 6, 22, 0.1, 0, 7); g.fill();
+    for (const s of [-1, 1]) { // 집게
+      g.save(); g.translate(s * 44, 10); g.scale(s, 1); g.fillStyle = metal(g, c, 0, -40, 40, 10);
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(30, -10, 34, -44); g.quadraticCurveTo(18, -30, 10, -34); g.quadraticCurveTo(22, -14, 0, -10); g.closePath(); g.fill(); g.restore();
+    }
+  },
+  quill(g, c) { // 갈기 깃펜
+    g.save(); g.rotate(-0.6);
+    for (let i = 0; i < 16; i++) { const y = -70 + i * 8; const w = 10 + Math.sin(i / 16 * Math.PI) * 26; g.fillStyle = i % 2 ? c : shade(c, 0.25); g.beginPath(); g.ellipse(-w / 2, y, w / 2, 7, -0.5, 0, 7); g.ellipse(w / 2, y, w / 2, 7, 0.5, 0, 7); g.fill(); }
+    g.strokeStyle = '#f6e7c8'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -78); g.lineTo(0, 66); g.stroke();
+    g.fillStyle = metal(g, '#d6b060', -5, 60, 5, 84); g.beginPath(); g.moveTo(-5, 60); g.lineTo(5, 60); g.lineTo(0, 86); g.closePath(); g.fill();
+    g.restore();
+  },
+};
+
+// 시니스트라 교수: 이름표를 단 일반 토큰 (실제 인물 모습을 그리지 않음)
+function drawProf(g, x, y, t, talking) {
+  g.save(); g.translate(x, y);
+  const bob = talking ? Math.sin(t * 10) * 2 : 0;
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0, 40, 34, 8, 0, 0, 7); g.fill();
+  g.fillStyle = '#26306a'; g.beginPath(); g.moveTo(-34, 40); g.quadraticCurveTo(-30, -6, 0, -10); g.quadraticCurveTo(30, -6, 34, 40); g.closePath(); g.fill();
+  for (let i = 0; i < 5; i++) { star5(g, -18 + i * 9, 10 + (i % 2) * 12, 3); g.fillStyle = '#f2c94c'; g.fill(); }
+  g.fillStyle = PROF.col; g.strokeStyle = '#f2c94c'; g.lineWidth = 3; g.beginPath(); g.arc(0, -30 + bob, 24, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.font = '700 24px "Gowun Batang", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(PROF.short, 0, -29 + bob);
+  g.font = '600 12px "Noto Sans KR", sans-serif'; g.fillStyle = '#d6dbf5'; g.fillText('시니스트라', 0, 56);
+  g.restore();
+}
+
+// ===== 화면과 조작 =====
+const $ = id => document.getElementById(id);
+function fit() { const st = $('stage'); const k = Math.min(innerWidth / 1280, innerHeight / 720); st.style.transform = `scale(${k})`; }
+addEventListener('resize', fit); fit();
+const showScreen = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
+const fmtP = x => +(x * 100).toFixed(2) + '%';
+const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const isWed = () => new Date().getDay() === 3;
+
+// ---- 설정 (로비) ----
+const S = { mode: 'attend', sign: signForDate(new Date()), speed: 1, startStar: 0, timer: true, alwaysCatch: false, auto: 'off', attended: false };
+function segButtons(el, items, get, set) {
+  el.innerHTML = items.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('');
+  const sync = () => { for (const b of el.children) b.classList.toggle('on', b.dataset.v === String(get())); };
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); lobbySync(); };
+  sync(); return sync;
+}
+segButtons($('modeSeg'), [['attend', '수요일 출석 수업'], ['prac', '연습']], () => S.mode, v => S.mode = v);
+segButtons($('speedSeg'), [['1', '1배'], ['1.5', '1.5배'], ['2', '2배']], () => S.speed, v => S.speed = +v);
+segButtons($('startSeg'), [0, 10, 15, 17, 20, 22].map(v => [v, v + '성']), () => S.startStar, v => S.startStar = +v);
+segButtons($('autoSeg'), [['off', '끔'], ['15', '15성'], ['17', '17성'], ['20', '20성'], ['22', '22성'], ['30', '안 멈춤']], () => S.auto, v => S.auto = v);
+$('signSel').innerHTML = SIGNS.map((s, i) => `<option value="${i}">${i + 1}주 차 · ${s.name}</option>`).join('');
+$('signSel').value = String(S.sign);
+$('signSel').onchange = e => { S.sign = +e.target.value; lobbySync(); };
+$('timerChk').onchange = e => S.timer = e.target.checked;
+$('catchChk').onchange = e => S.alwaysCatch = e.target.checked;
+$('resetAtt').onclick = () => { S.attended = false; lobbySync(); };
+function gradeRows(cur) {
+  return '<tr><th>성적</th><th>제출한 별</th><th>기숙사 점수</th><th>이벤트 재화</th></tr>' +
+    GRADES.map(g => `<tr class="${g.id === cur ? 'on' : ''}"><td>${g.id} <small>${g.name}</small></td><td>${g.range}</td><td>${g.house}</td><td>${g.coin}</td></tr>`).join('');
+}
+$('lobbyGrades').innerHTML = gradeRows(null);
+$('rateTab').innerHTML = '<tr><th>단계</th><th>성공</th><th>실패(유지)</th><th>파괴</th></tr>' + RATES.map((r, i) => `<tr><td>${i}→${i + 1}</td><td>${fmtP(r[0])}</td><td>${fmtP(r[1])}</td><td>${r[2] ? fmtP(r[2]) : '-'}</td></tr>`).join('');
+
+function lobbySync() {
+  const sg = SIGNS[S.sign];
+  $('signBox').innerHTML = `<canvas id="signCv" width="128" height="128"></canvas><div><b>${S.sign + 1}주 차 · ${sg.name}</b>${esc(sg.art)}<br><small>${esc(sg.motif)}</small></div>`;
+  const c = $('signCv').getContext('2d'); if (c) { c.fillStyle = '#0b1130'; c.fillRect(0, 0, 128, 128); drawArtifact(c, sg, 64, 64, 0.6, 18, 0); }
+  $('modeNote').textContent = S.mode === 'prac' ? '연습은 출석과 보상이 없어요. 몇 번을 터뜨려도 괜찮아요.'
+    : S.attended ? '오늘 출석은 이미 했어요. 같은 날 다시 들으면 연습으로 쳐요. (테스트 설정에서 기록을 지울 수 있어요)'
+    : `천문학은 수요일 출석 수업이에요${isWed() ? ' (오늘이 수요일)' : ''}. 그날 처음 제출한 아티팩트로 출석과 성적이 정해져요.`;
+  $('startBtn').textContent = S.mode === 'attend' && !S.attended ? '출석 수업 시작' : '연습 시작';
+  drawHero();
+}
+function drawHero() {
+  const c = $('heroCv'); const g = c.getContext('2d'); if (!g) return; const sg = SIGNS[S.sign];
+  drawSky(g, 680, 200, 1.3);
+  drawConstellation(g, sg, 390, 12, 260, 176, 11, 1.3, 0.9);
+  drawArtifact(g, sg, 520, 100, 0.72, 22, 1.3);
+  g.font = '700 30px "Gowun Batang", serif'; g.fillStyle = '#fff'; g.fillText('여기서 멈출까,', 28, 58); g.fillText('한 번 더 누를까?', 28, 96);
+  g.font = '500 16px "Noto Sans KR", sans-serif'; g.fillStyle = 'rgba(230,235,255,.8)';
+  g.fillText('15성까지는 안전, 그 위부터는 위험과 성적이 함께 올라요', 28, 136);
+  g.fillText('20성부터 별자리 선이 하나씩 이어져요', 28, 162);
+}
+lobbySync();
+setTimeout(drawHero, 700); // 글꼴이 늦게 오면 다시 그림
+
+// ---- 게임 상태 ----
+const cv = $('cv'); const DPR = Math.min(2, window.devicePixelRatio || 1);
+cv.width = 1280 * DPR; cv.height = 720 * DPR; const g = cv.getContext('2d');
+let R = null;
+const U = { phase: 'idle', t: 0, ct: 0, rt: 0, paused: false, confirm: false, autoT: 0, autoPress: 0, clockT: 0, stopPos: null, catchRes: null, parts: [], shardT: 0, practice: false, forcedPrac: false, talkT: 0 };
+let bannerTimer = 0;
+function banner(html, cls = '', sec = 1.0) { const b = $('banner'); b.innerHTML = html; b.className = 'on ' + cls; bannerTimer = sec; }
+function say(txt) { const sg = SIGNS[R.sign]; $('sayTxt').textContent = txt.replace('{sign}', sg.name).replace('{art}', sg.art); const el = $('say'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); U.talkT = 1.2; }
+const autoTarget = () => S.auto === 'off' ? null : +S.auto;
+
+function startRun() {
+  U.forcedPrac = S.mode === 'attend' && S.attended;
+  U.practice = S.mode === 'prac' || S.attended;
+  R = newRun({ sign: S.sign, mode: U.practice ? 'prac' : 'attend', startStar: S.startStar, timeLimit: S.timer ? CFG.timeLimit : 0 });
+  Object.assign(U, { phase: 'intro', t: 0, ct: 0, rt: 0, paused: false, confirm: false, autoT: 0.6, stopPos: null, catchRes: null, parts: [], shardT: 0 });
+  $('confirm').hidden = true; $('pause').hidden = true; $('noCatch').checked = false;
+  const sg = SIGNS[R.sign];
+  $('clsMode').textContent = U.practice ? '연습' : '수요일 출석 수업'; $('clsMode').classList.toggle('prac', U.practice);
+  $('signName').textContent = `${R.sign + 1}주 차 · ${sg.name}`; $('artName').textContent = sg.art;
+  hud.cache = {};
+  showScreen('game');
+  say(pick(LINES.intro));
+  if (U.forcedPrac) banner('오늘 출석은 이미 했어요<small>이번 판은 연습이에요</small>', 'f', 2.0);
+  else banner(`${esc(sg.art)}<small>0성에서 시작해요${R.startStar ? ` (테스트: ${R.startStar}성에서 시작)` : ''}</small>`, '', CFG.intro);
+  try { cv.focus(); } catch (e) { }
+}
+
+// ---- 강화 ----
+function canEnhance() { return R && U.phase === 'ready' && !U.paused && !U.confirm && R.stars < CFG.maxStar; }
+function pressEnhance() {
+  if (!canEnhance()) return;
+  if ($('noCatch').checked) { doEnhance(null); return; }
+  U.phase = 'catch'; U.ct = -CFG.catchOpen; U.stopPos = null; U.catchRes = null;
+  const at = autoTarget(); if (at != null) U.autoPress = botCatchPress(BOTS.normal, Math.random);
+}
+function stopCatch() {
+  if (!R || U.phase !== 'catch' || U.paused || U.ct < 0.03) return;
+  const hit = S.alwaysCatch || catchHit(U.ct);
+  U.stopPos = S.alwaysCatch && !catchHit(U.ct) ? 0.5 : catchPos(U.ct); U.catchRes = hit;
+  doEnhance(hit);
+}
+function doEnhance(caught) {
+  const ev = enhance(R, caught, Math.random); if (!ev) return;
+  const cs = caught == null ? '' : caught ? '<small>스타캐치 성공 · 성공 확률 ×1.05</small>' : '<small>스타캐치 실패</small>';
+  if (ev.res === 'success') {
+    const to = ev.to; banner(`성공! ${to}성${cs}`, 's', 0.9);
+    say(pick(to === 15 ? LINES.success15 : to === TITLE_STAR ? LINES.success22 : to >= 20 ? LINES.success20 : ev.from >= 15 ? LINES.successHigh : LINES.success));
+    burst(320, 340, '#ffe58a', 22); hud.pop = to;
+  } else if (ev.res === 'fail') {
+    banner(`실패 (유지)${cs}`, 'f', 0.9); say(pick(ev.from >= 15 ? LINES.failHigh : LINES.fail)); burst(320, 340, '#9aa6d8', 8);
+  } else {
+    banner(`파괴${cs}`, 'd', CFG.shatter); say(pick(LINES.destroy));
+    U.phase = 'shatter'; U.rt = 0; shatter(); return;
+  }
+  U.phase = 'reveal'; U.rt = 0;
+}
+function burst(x, y, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 60 + Math.random() * 200; U.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.5, col, r: 1.5 + Math.random() * 2.5, gr: 80 }); } }
+function shatter() { // 별가루로 부서짐
+  for (let i = 0; i < 260; i++) { const a = Math.random() * 6.28, d = Math.random() * 70, s = 30 + Math.random() * 230; U.parts.push({ x: 320 + Math.cos(a) * d, y: 340 + Math.sin(a) * d * 0.8, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: 1.2 + Math.random() * 1.6, col: Math.random() < 0.7 ? '#ffe58a' : '#c9d2ff', r: 1 + Math.random() * 2.6, gr: 40 }); }
+}
+
+// ---- 제출 ----
+function askSubmit() {
+  if (!R || U.phase !== 'ready' || U.paused || U.confirm) return;
+  const gr = gradeOf(R.stars, false);
+  $('cfTitle').textContent = `${R.stars}성으로 제출할까요?`;
+  $('cfSub').textContent = `성적 ${gr.id} (${gr.name}) · 기숙사 점수 ${gr.house} · 이벤트 재화 ${gr.coin}` + (U.practice ? ' (연습이라 보상 없음)' : '') + (R.timeLimit ? ` · 남은 시간 ${fmtT(timeLeft(R))}` : '');
+  U.confirm = true; $('confirm').hidden = false;
+}
+function closeConfirm() { U.confirm = false; $('confirm').hidden = true; }
+function finish(reason) {
+  if (!R || U.phase === 'ending' || U.phase === 'done' || U.phase === 'shatter') return;
+  closeConfirm();
+  if (!R.ended) submitRun(R, reason);
+  U.phase = 'ending'; U.rt = 0;
+  if (reason === 'timeout') { banner(`시간 끝! ${R.stars}성으로 제출`, 'f', 1.4); say(pick(LINES.timeout)); }
+  else if (reason === 'quit') { banner(`${R.stars}성으로 제출하고 나가요`, 'f', 1.2); say(pick(LINES.submit)); }
+  else { banner(`${R.stars}성 제출`, 's', 1.2); say(pick(LINES.submit)); }
+}
+
+// ---- 진행 ----
+function update(dt) {
+  if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('banner').classList.remove('on'); }
+  if (!R || U.paused) return;
+  const sdt = dt * S.speed; U.clockT += sdt; U.talkT = Math.max(0, U.talkT - sdt);
+  for (const p of U.parts) { p.life -= sdt; p.x += p.vx * sdt; p.y += p.vy * sdt; p.vy += p.gr * sdt; p.vx *= 0.985; }
+  U.parts = U.parts.filter(p => p.life > 0);
+  const at = autoTarget();
+  if (['ready', 'catch', 'reveal'].includes(U.phase)) {
+    if (tickRun(R, sdt)) { finish('timeout'); return; }
+  }
+  switch (U.phase) {
+    case 'intro': U.t += sdt; if (U.t >= CFG.intro) { U.phase = 'ready'; } break;
+    case 'ready':
+      if (at != null && !U.confirm) {
+        U.autoT -= sdt;
+        if (U.autoT <= 0) { U.autoT = botThink(Math.random); if (botWantsMore(at, R)) pressEnhance(); else finish('submit'); }
+      }
+      break;
+    case 'catch': U.ct += sdt; if (at != null && U.ct >= U.autoPress) stopCatch(); break;
+    case 'reveal': U.rt += sdt; if (U.rt >= CFG.reveal) { U.phase = 'ready'; U.stopPos = null; U.catchRes = null; } break;
+    case 'shatter': U.rt += sdt; if (U.rt >= CFG.shatter) showResult(); break;
+    case 'ending': U.rt += sdt; if (U.rt >= 1.2) showResult(); break;
+  }
+}
+
+// ---- HUD ----
+const hud = { cache: {}, pop: null };
+function setTxt(id, el, v) { if (hud.cache[id] !== v) { hud.cache[id] = v; el.textContent = v; } }
+function setHtml(id, el, v) { if (hud.cache[id] !== v) { hud.cache[id] = v; el.innerHTML = v; } }
+function hudUpdate() {
+  if (!R) return;
+  // 남은 시간
+  const tl = timeLeft(R); const ck = $('clock');
+  setTxt('tt', $('timeTxt'), R.timeLimit ? fmtT(tl) : '제한 없음');
+  $('timeBar').querySelector('i').style.width = (R.timeLimit ? tl / R.timeLimit * 100 : 100) + '%';
+  ck.classList.toggle('low', !!R.timeLimit && tl <= 20 && !R.ended); ck.classList.toggle('off', !R.timeLimit);
+  // 별 30칸 (15개씩 두 줄, 5개마다 띄움)
+  const key = `${R.stars}|${R.destroyed}|${hud.pop}`;
+  if (hud.cache.stars !== key) {
+    hud.cache.stars = key; let h = '';
+    for (let row = 0; row < 2; row++) {
+      h += '<div class="r">';
+      for (let i = row * 15; i < row * 15 + 15; i++) { if (i % 5 === 0 && i % 15) h += '<span class="gap"></span>'; const on = !R.destroyed && i < R.stars; h += `<i class="${on ? 'on' : ''}${i === R.stars && !R.destroyed && !R.ended ? ' nx' : ''}${hud.pop === i + 1 ? ' pop' : ''}"></i>`; }
+      h += '</div>';
+    }
+    $('stars').innerHTML = h; hud.pop = null;
+  }
+  // 강화 단계와 확률
+  const st = R.stars; const max = st >= CFG.maxStar;
+  setTxt('sf', $('stepFrom'), R.destroyed ? '파괴' : st + '성'); setTxt('st', $('stepTo'), R.destroyed ? '-' : max ? '최대' : (st + 1) + '성');
+  const shown = max || R.destroyed ? null : RATES[st];
+  setTxt('rS', $('rS'), shown ? fmtP(shown[0]) : '-'); setTxt('rF', $('rF'), shown ? fmtP(shown[1]) : '-'); setTxt('rD', $('rD'), shown ? (shown[2] ? fmtP(shown[2]) : '없음') : '-');
+  $('rD').parentElement.classList.toggle('zero', !shown || !shown[2]);
+  const ar = shown ? adjRates(st, true) : null;
+  setTxt('rn', $('rateNote'), $('noCatch').checked ? '스타캐치 해제: 별을 멈추지 않고 바로 강화해요 (×1.05 없음)' : ar ? `스타캐치 성공 시 성공 ${fmtP(ar[0])} · 실패 ${fmtP(ar[1])} · 파괴 ${ar[2] ? fmtP(ar[2]) : '없음'}` : '');
+  // 스타캐치
+  const cb = $('catchBox'); cb.classList.toggle('on', U.phase === 'catch'); cb.classList.toggle('off', $('noCatch').checked);
+  const pos = U.phase === 'catch' ? (U.ct < 0 ? 0 : catchPos(U.ct)) : U.stopPos != null ? U.stopPos : 0.5;
+  $('cstar').style.left = (pos * 100) + '%';
+  $('czone').style.left = ((0.5 - CFG.catchZone / 2) * 100) + '%'; $('czone').style.width = (CFG.catchZone * 100) + '%';
+  $('cbar').classList.toggle('hit', U.phase === 'reveal' && U.catchRes === true || U.phase === 'shatter' && U.catchRes === true);
+  $('cbar').classList.toggle('miss', (U.phase === 'reveal' || U.phase === 'shatter') && U.catchRes === false);
+  setTxt('cl', $('catchLab'), U.phase === 'catch' ? '지금 멈추기!' : '스타캐치');
+  $('stopBtn').disabled = U.phase !== 'catch';
+  // 성적 미리보기
+  const gr = gradeOf(st, R.destroyed);
+  const segs = [['D', '0~9'], ['P', '10~14'], ['A', '15~16'], ['E', '17~19'], ['O', '20~30']];
+  setHtml('pv', $('pvBar'), segs.map(([id, rg]) => `<div class="${gr.id === id ? 'on' : ''}"><b>${id}</b>${rg}</div>`).join(''));
+  let pt;
+  if (R.destroyed) pt = '파괴: 성적 <b>T (트롤)</b>';
+  else { const ng = nextGrade(st); pt = `지금 제출하면 <b>${gr.id} (${gr.name})</b> · ` + (ng ? `다음 성적 ${ng.grade.id}까지 ${ng.need}성` : st < TITLE_STAR ? `최고 성적! ${TITLE_STAR}성이면 칭호` : '최고 성적이에요'); }
+  setHtml('pt', $('pvTxt'), pt);
+  // 버튼
+  $('enhBtn').disabled = !canEnhance() || autoTarget() != null; $('subBtn').disabled = !(R && U.phase === 'ready' && !U.confirm && !U.paused) || autoTarget() != null;
+  setHtml('eb', $('enhBtn'), max ? '최대 30성' : '강화 <span class="kbd">Space</span>');
+}
+
+// ---- 그리기 ----
+function render() {
+  if (!R) return; const t = U.clockT; const sg = SIGNS[R.sign];
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawSky(g, 1280, 720, t);
+  const lit = R.destroyed ? 0 : clamp(R.stars - 19, 0, 11);
+  drawConstellation(g, sg, 70, 96, 500, 430, lit, t, R.destroyed ? 0.35 : 0.95);
+  drawTower(g, t);
+  if (!R.destroyed) {
+    const wob = U.phase === 'catch' ? Math.sin(t * 30) * 1.5 : 0;
+    const k = U.phase === 'intro' ? Math.min(1, U.t / 0.8) : 1;
+    g.save(); g.globalAlpha = k; drawArtifact(g, sg, 320 + wob, 340 - (1 - k) * 40, 1.25, R.stars, t); g.restore();
+  } else { // 남은 별가루 더미
+    g.save(); g.globalAlpha = Math.min(1, U.rt); for (let i = 0; i < 40; i++) { g.fillStyle = i % 3 ? '#ffe58a' : '#c9d2ff'; g.beginPath(); g.arc(300 + hashf(i) * 60, 520 + hashf(i + 9) * 14, 1.5, 0, 7); g.fill(); } g.restore();
+  }
+  for (const p of U.parts) { g.globalAlpha = Math.min(1, p.life * 1.5); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  drawProf(g, 76, 640, t, U.talkT > 0);
+}
+
+// ---- 결과 ----
+function showResult() {
+  if (U.phase === 'done') return;
+  U.phase = 'done'; const rw = rewardsFor(R); const gr = rw.grade; const sg = SIGNS[R.sign];
+  if (!U.practice) S.attended = true;
+  showScreen('result');
+  $('resGrade').textContent = gr.id; $('resGrade').className = gr.id === 'T' ? 'T' : '';
+  $('resName').textContent = `${gr.name}`;
+  const why = { submit: '과제로 제출', timeout: '시간 끝 (자동 제출)', quit: '중간에 나감 (자동 제출)', destroy: '파괴' }[R.endReason] || R.endReason;
+  $('resSub').textContent = (R.destroyed ? `${R.best}성까지 달았다가 파괴` : `${R.stars}성으로 제출`) + ` · ${sg.art} · ${U.practice ? '연습' : '수요일 출석 수업'}`;
+  const rc = $('resCv').getContext('2d');
+  if (rc) {
+    drawSky(rc, 560, 200, 2);
+    drawConstellation(rc, sg, 300, 10, 240, 180, R.destroyed ? 0 : clamp(R.stars - 19, 0, 11), 2, 0.9);
+    if (R.destroyed) { for (let i = 0; i < 120; i++) { rc.fillStyle = i % 3 ? '#ffe58a' : '#c9d2ff'; rc.globalAlpha = 0.5 + hashf(i) * 0.5; rc.beginPath(); rc.arc(150 + (hashf(i) - 0.5) * 160 * hashf(i + 3), 160 - hashf(i + 7) * 40 * (1 - Math.abs(hashf(i) - 0.5) * 2), 1.2 + hashf(i + 2) * 1.6, 0, 7); rc.fill(); } rc.globalAlpha = 1; rc.font = '600 15px "Noto Sans KR", sans-serif'; rc.fillStyle = '#c9d2ff'; rc.fillText('별가루가 됐어요', 90, 60); }
+    else drawArtifact(rc, sg, 150, 100, 0.82, R.stars, 2);
+  }
+  const catchTxt = R.catchTries ? `${R.catchHits} / ${R.catchTries} (${Math.round(R.catchHits / R.catchTries * 100)}%)` : '쓰지 않음';
+  const rows = [
+    ['제출한 별', R.destroyed ? '파괴' : `${R.stars}성` + (R.startStar ? ` (테스트: ${R.startStar}성에서 시작)` : '')],
+    ['성적', `${gr.id} (${gr.name})`],
+    ['기숙사 점수 · 이벤트 재화', `${gr.house} · ${gr.coin}`],
+    ['강화 횟수 (성공 · 실패 · 파괴)', `${R.attempts}번 (${R.succ} · ${R.fail} · ${R.destroyed ? 1 : 0})`],
+    ['스타캐치 성공', catchTxt],
+    ['걸린 시간', `${fmtT(R.time)}${R.timeLimit ? ' / 3:00' : ''}`],
+    ['끝난 이유', why],
+  ];
+  $('resTable').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
+  $('resGrades').innerHTML = gradeRows(gr.id);
+  const got = [`수업 도장 1개`, `기숙사 점수 +${rw.house}`, `이벤트 재화 +${rw.coin}`];
+  const extra = [];
+  if (rw.chair) extra.push(`별자리 의자: ${sg.art} 모양 의자 (의자 위에 ${R.stars}성 표시)`);
+  if (rw.title) extra.push(`칭호 '별을 헤아리는 학생' (${TITLE_STAR}성 이상)`);
+  extra.push(R.destroyed ? '천문탑 기록판: 파괴된 아티팩트는 기록에 오르지 않아요 (가안)' : `천문탑 기록판: 이번 주 기숙사에서 가장 많은 별이면 ${R.stars}성으로 이름이 걸려요`);
+  $('resReward').innerHTML = U.practice
+    ? `<div><b>연습이라 출석과 보상은 없어요.</b>${U.forcedPrac ? ' (오늘 출석은 이미 했어요)' : ''}</div><div class="note">출석 수업이었다면: ${got.join(' · ')}${rw.chair ? ' · 별자리 의자' : ''}${rw.title ? " · 칭호 '별을 헤아리는 학생'" : ''}</div>`
+    : `<div><b>${got.join(' · ')}</b></div>${extra.map(x => `<div>${esc(x)}</div>`).join('')}${R.destroyed ? '<div>파괴되어도 출석은 인정해요.</div>' : ''}<div class="note">프로토타입이라 실제로 주지는 않아요. 오늘 다시 들으면 연습이에요.</div>`;
+  const resTxt = { success: '성공', fail: '실패(유지)', destroy: '파괴' };
+  $('resLog').textContent = R.log.length ? R.log.map(e => `${String(e.n).padStart(2)}. ${fmtT(e.t)}  ${e.from}→${e.from + 1}성  ${resTxt[e.res]}${e.caught == null ? '  (스타캐치 해제)' : e.caught ? '  스타캐치 ○' : '  스타캐치 ×'}`).join('\n') : '강화하지 않고 제출했어요';
+  $('againBtn').textContent = !U.practice && S.mode === 'attend' ? '다시 하기 (연습)' : '다시 하기';
+}
+
+// ---- 입력 ----
+addEventListener('keydown', e => {
+  if (e.code === 'Space') e.preventDefault();
+  if (!$('game').classList.contains('on')) return;
+  if (e.code === 'Escape') { if (U.confirm) closeConfirm(); else togglePause(); return; }
+  if (U.paused) return;
+  if (U.confirm) { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); finish('submit'); } return; }
+  if (e.code === 'Space' && !e.repeat) { if (U.phase === 'catch') stopCatch(); else pressEnhance(); }
+});
+addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault(); });
+$('enhBtn').onclick = e => { e.currentTarget.blur(); pressEnhance(); };
+$('stopBtn').onclick = e => { e.currentTarget.blur(); stopCatch(); };
+$('cbar').onpointerdown = () => stopCatch();
+$('subBtn').onclick = e => { e.currentTarget.blur(); askSubmit(); };
+$('cfYes').onclick = () => finish('submit');
+$('cfNo').onclick = () => closeConfirm();
+$('noCatch').onchange = e => e.target.blur();
+cv.addEventListener('pointerdown', () => { try { cv.focus(); } catch (er) { } if (U.phase === 'catch') stopCatch(); });
+function togglePause() { if (!R || U.phase === 'done' || U.phase === 'ending' || U.phase === 'shatter') return; U.paused = !U.paused; $('pause').hidden = !U.paused; }
+$('resumeBtn').onclick = () => togglePause();
+$('quitBtn').onclick = () => { U.paused = false; $('pause').hidden = true; finish('quit'); };
+$('startBtn').onclick = () => startRun();
+$('againBtn').onclick = () => startRun();
+$('exitBtn').onclick = () => { R = null; U.phase = 'idle'; showScreen('lobby'); lobbySync(); };
+function focusCheck() { const on = $('game').classList.contains('on') && !document.hasFocus(); $('focusHint').hidden = !on; }
+addEventListener('focus', focusCheck); addEventListener('blur', focusCheck); setInterval(focusCheck, 1000);
+
+// ---- 루프 ----
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  try { update(dt); if ($('game').classList.contains('on')) { render(); hudUpdate(); } } catch (err) { console.error(err); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+}
+</script>
+</body>
+</html>

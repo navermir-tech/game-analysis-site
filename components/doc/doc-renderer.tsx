@@ -5,6 +5,7 @@ import type { Block, CalloutKind } from "@/lib/doc-parser";
 import { palette, useTheme, type Theme } from "@/components/theme-provider";
 import { Inline } from "@/components/doc/inline";
 import { Figure } from "@/components/doc/figure";
+import { GameFrame } from "@/components/doc/game-frame";
 
 const mono = { fontFamily: "var(--font-jetbrains-var, monospace)" } as const;
 
@@ -193,6 +194,8 @@ function BlockView({ block, theme }: { block: Block; theme: Theme }) {
           </div>
         </details>
       );
+    case "game":
+      return <GameFrame game={block} theme={theme} />;
     default:
       return null;
   }

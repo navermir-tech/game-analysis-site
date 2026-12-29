@@ -62,7 +62,7 @@ export function AnalysisPage({ item, blocks, related }: { item: AnalysisItem; bl
 
         <div className={`rounded-2xl border ${p.borderSoft} ${p.card} p-6 md:p-8`}>
           <div className="flex items-center gap-2 mb-1">
-            <h2 className={`text-lg font-semibold ${p.text}`}>분석서 전문</h2>
+            <h2 className={`text-lg font-semibold ${p.text}`}>{item.category === "plan" ? "기획서 전문" : "분석서 전문"}</h2>
           </div>
           <p className={`text-xs mb-5 ${p.muted}`}>{item.intro}</p>
 

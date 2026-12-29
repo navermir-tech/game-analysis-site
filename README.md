@@ -21,7 +21,7 @@ npm run dev        # http://localhost:3000 에서 확인, 파일을 고치면 �
    - 새 게임이면 같은 파일의 `games` 배열에 한 줄을 더합니다. 홈의 게임 필터 탭이 자동으로 늘어납니다.
 3. 썸네일(16:9)과 상단 배너(3:1)를 `public/images/`에 넣습니다. SVG·PNG 모두 됩니다.
 
-카테고리는 `reverse`(역기획) · `analysis`(심층 분석) · `proposal`(재설계 제안) 세 가지이고, `lib/analysis.ts`에서 이름과 배지 색을 바꿀 수 있습니다.
+카테고리는 `reverse`(역기획) · `analysis`(심층 분석) · `proposal`(재설계 제안) · `plan`(신규 기획) 네 가지이고, `lib/analysis.ts`에서 이름과 배지 색을 바꿀 수 있습니다.
 
 본문의 그림(`![...](...)`)은 클릭하면 크게 볼 수 있고, 다른 분석서는 `[글자](/analysis/<slug>)` 형태로 링크합니다.
 
@@ -44,6 +44,8 @@ npm run dev        # http://localhost:3000 에서 확인, 파일을 고치면 �
 ::: cards 2                ### 카드 제목 {배지}  로 카드를 나눔. 숫자는 열 수
 ::: flow                   예고 → 추적 → 회수   (→ 로 나눈 단계 띠)
 ::: details 제목           접힘 상자
+::: game 폴더이름          바로 플레이하는 게임. 첫 줄 '제목 | 기기 | 시간', 다음 줄부터 '이름: 설명'.
+                           폴더이름 뒤에 soon 을 붙이면 '제작 중' 자리로 표시
 :::                        블록 닫기
 ```
 
@@ -60,8 +62,10 @@ components/          헤더·푸터·히어로·소개·아카이브 카드·상
 content/analysis/    분석서 본문 (.md)
 lib/                 분석서 목록, 본문 파서, 사이트 공통 설정
 public/images/       썸네일·배너·그림 (SVG)
+public/games/        본문에 넣는 게임. 폴더마다 index.html 하나로 돌아갑니다
 tools/figures.py     그림 SVG를 다시 만드는 스크립트 (python3 tools/figures.py public/images)
 tools/figures_maple.py  메이플스토리 기획서의 루프 그림·썸네일·배너 (python3 tools/figures_maple.py public/images)
+tools/figures_maple_hp.py  해리 포터 콜라보 기획서의 썸네일·배너 (python3 tools/figures_maple_hp.py public/images)
 ```
 
 ## 배포 (Netlify)

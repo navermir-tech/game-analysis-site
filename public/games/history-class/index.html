@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>마법의 역사 (보충 수업) 프로토타입</title>
+<meta name="claude:search" content="마법의 역사 보충 수업 웹게임 프로토타입: 메이플스토리 × 해리 포터 콜라보 수업. 빈스 교수의 100명 실시간 O/X 퀴즈. 해리 포터·메이플 문제 20개가 번갈아 나오고, 교실 왼쪽 O 구역이나 오른쪽 X 구역으로 걸어가 답한다. 틀리면 잠들어 교실 구석에 눕고, 맞힌 문제 수로 보상을 받는다. 나머지 99명은 AI 학생.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 오후 햇살이 드는 낡은 호그와트 교실, 유령 교수의 지루한 강의와 꾸벅꾸벅 조는 100명의 학생
+COLOUR and TYPE: 보랏빛 돌벽 + 칠판 초록 + 나무 바닥, 분필 흰색 글씨, O 파랑 / X 주홍, 금색 강조. Gaegu(분필 손글씨) + Noto Sans KR
+LAYOUT: 1280×720 고정 무대를 화면에 맞춰 축소 (iframe에 그대로 넣기 위함)
+*/
+:root{--slate:#221d24;--chalk:#f4f1e6;--muted:#bdb4bf;--line:rgba(244,241,230,.26);--gold:#e8c35a;--o:#6fb6ff;--x:#ff7f6a;--danger:#ff5f4f;--ok:#8fdc8a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0e0b10;color:var(--chalk);font:16px/1.45 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#wrap{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:absolute;left:50%;top:50%;margin:-360px 0 0 -640px;width:1280px;height:720px;flex:none;transform-origin:center center;overflow:hidden;border-radius:6px;background:radial-gradient(120% 100% at 50% 0%,#3b3140 0%,#241e27 55%,#151117 100%);box-shadow:0 20px 80px rgba(0,0,0,.6)}
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block}
+.chalk{font-family:"Gaegu","Nanum Pen Script",cursive;font-weight:700;letter-spacing:.5px}
+.btn{background:linear-gradient(#4a3f50,#30283a);border:1px solid var(--line);border-radius:10px;padding:10px 18px;min-height:44px;font-weight:600;transition:transform .08s,border-color .15s}
+.btn:hover{border-color:var(--chalk)}.btn:active{transform:translateY(1px)}
+.btn.gold{background:linear-gradient(#f4d77e,#c49a37);color:#2b1e05;border-color:#ffe9a6}
+.btn.big{min-height:60px;font-size:22px}
+.btn.small{min-height:34px;padding:5px 12px;font-size:14px}
+.btn[hidden]{display:none}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:8px;padding:8px 12px;min-height:40px;font-size:14px}
+.seg button.on{border-color:var(--chalk);background:rgba(244,241,230,.16);color:#fff}
+.seg.sm button{min-height:30px;padding:3px 9px;font-size:13px}
+.box{border:1px solid var(--line);border-radius:14px;padding:14px 18px;background:rgba(12,9,14,.45)}
+.box h3{margin:0 0 8px;font-size:15px;color:var(--gold);font-weight:700}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+.kbd{display:inline-block;border:1px solid #8a7f8e;border-bottom-width:3px;border-radius:6px;padding:0 6px;font-size:12px;color:#fff;background:#2e2733;margin-right:2px;line-height:1.5}
+
+/* 로비 */
+#lobby{padding:28px 48px;grid-template-columns:1.2fr .8fr;gap:30px}
+#lobby.on{display:grid}
+#lobby .lcol{display:flex;flex-direction:column;gap:12px}
+#lobby .rcol{display:flex;flex-direction:column;gap:10px}
+#lobby h1{font-size:60px;line-height:1;margin:0;color:#fff}
+#lobby h1 small{font-size:30px;color:var(--gold);margin-left:8px}
+#lobby .sub{color:var(--muted);margin:0;font-size:15px}
+.hero{height:230px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.hero canvas{width:100%;height:100%;display:block}
+.rules{margin:0;padding-left:18px;font-size:14px;color:#ddd5de;display:flex;flex-direction:column;gap:3px}
+.rules b.o{color:var(--o)}.rules b.x{color:var(--x)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;color:var(--muted)}
+.keys b{color:var(--chalk);font-weight:600;white-space:nowrap}
+.next{display:flex;align-items:baseline;gap:12px}
+.next .chalk{font-size:44px;line-height:1;color:#fff}
+.next span:last-child{font-size:13px;color:var(--muted)}
+details.test summary{cursor:pointer;color:var(--muted);font-size:14px}
+details.test label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13.5px;margin-top:7px;color:var(--muted)}
+details.test input[type=checkbox]{width:20px;height:20px}
+
+/* 게임 */
+#cv{position:absolute;inset:0;width:1280px;height:720px;display:block}
+#hudTop{position:absolute;left:0;right:0;top:0;height:56px;display:flex;justify-content:space-between;align-items:center;padding:0 18px;background:linear-gradient(rgba(20,16,22,.95),rgba(20,16,22,.75));border-bottom:2px solid rgba(244,241,230,.16);z-index:2}
+.hl,.hr{display:flex;align-items:center;gap:10px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;background:rgba(255,255,255,.05)}
+.pill b{color:var(--gold)}
+.chip{border-radius:6px;padding:2px 10px;font-size:13px;font-weight:700;color:#24180a;background:var(--gold)}
+.chip.maple{background:#f39a5a}.chip.hp{background:#e0b45a}
+.chip.dim{background:rgba(255,255,255,.12);color:var(--chalk)}
+.chip:empty{display:none}
+.awake{display:flex;align-items:baseline;gap:6px;padding-right:12px;border-right:1px solid var(--line)}
+.awake small,.mine small{font-size:12px;color:var(--muted)}
+.awake b{font-family:Gaegu,cursive;font-size:30px;line-height:1;color:#fff}
+.awake span{font-size:14px;color:var(--muted)}
+.mine{display:flex;flex-direction:column;gap:3px;width:300px}
+.mine small b{font-family:Gaegu,cursive;font-size:22px;color:#fff;margin:0 4px}
+.mine em{font-style:normal;margin-left:6px;color:var(--gold)}
+#tierBar{display:grid;grid-template-columns:repeat(20,1fr);gap:2px;position:relative}
+#tierBar i{height:9px;border-radius:2px;background:rgba(255,255,255,.12)}
+#tierBar i.on{background:var(--ok)}
+#tierBar i.cut{box-shadow:2px 0 0 0 var(--gold)}
+#tierBar i.lost{background:rgba(255,95,79,.35)}
+#board{position:absolute;left:316px;top:78px;width:648px;height:150px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#f6f3ea;padding:6px 18px;pointer-events:none}
+#bTop{font-size:20px;color:#cfe0c8;opacity:.9}
+#bMain{font-size:33px;line-height:1.15;margin:4px 0;text-shadow:0 0 1px rgba(255,255,255,.4)}
+#bMain.ans{font-size:52px}
+#bMain .o{color:#9fd0ff}#bMain .x{color:#ffab9a}
+#bSub{font-size:21px;color:#e9e2c8}
+#bPeek{position:absolute;right:10px;bottom:4px;font-size:16px;color:#ffd86a;font-family:"Noto Sans KR",sans-serif;font-weight:600}
+#timer{position:absolute;left:1012px;top:86px;width:120px;height:120px;display:grid;place-items:center}
+#timer .ring{position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--gold) var(--p,100%),rgba(255,255,255,.1) 0);-webkit-mask:radial-gradient(circle,transparent 46px,#000 47px);mask:radial-gradient(circle,transparent 46px,#000 47px)}
+#timer b{font-family:Gaegu,cursive;font-size:52px;line-height:1;margin-top:-6px}
+#timer small{position:absolute;bottom:-20px;font-size:12px;color:var(--muted)}
+#timer.low .ring{background:conic-gradient(var(--danger) var(--p,100%),rgba(255,255,255,.1) 0)}
+#timer.low b{color:var(--danger)}
+#timer.off{opacity:.35}
+#say{position:absolute;left:22px;top:250px;max-width:300px;background:rgba(235,244,255,.93);color:#25303c;font-size:14px;padding:7px 12px;border-radius:12px;opacity:0;transition:opacity .25s}
+#say.on{opacity:1}
+#say::before{content:"";position:absolute;left:150px;top:-8px;border:8px solid transparent;border-top:0;border-bottom-color:rgba(235,244,255,.93)}
+#banner{position:absolute;left:0;right:0;top:300px;text-align:center;font-size:44px;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 24px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s}
+#banner.on{opacity:1}
+#banner small{display:block;font-family:"Noto Sans KR",sans-serif;font-size:17px;font-weight:600;color:#e9e2d5;margin-top:4px}
+#toast{position:absolute;left:50%;top:256px;transform:translateX(-50%);background:rgba(0,0,0,.8);border:1px solid var(--danger);color:#ffd0c8;padding:6px 14px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+#cornerLbl{position:absolute;left:30px;top:617px;font-size:13px;color:#d9c7e0;pointer-events:none}
+#cornerLbl b{color:#fff}
+#ctl{position:absolute;left:884px;top:622px;width:380px;height:92px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+#ctlKeys{font-size:12.5px;color:var(--muted)}
+#teleCd{font-style:normal;color:var(--gold);margin-left:4px}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,4,8,.6);z-index:5}
+.overlay[hidden]{display:none}
+.overlay .box{background:#1c1720;text-align:center;min-width:340px}
+.overlay h2{margin:0 0 8px;font-size:36px}
+.overlay .row{justify-content:center;margin-top:12px}
+#focusHint{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:8px 16px;border-radius:999px;font-size:14px;z-index:4}
+
+/* 결과 */
+#result{padding:36px 48px;grid-template-columns:1fr 1fr;gap:30px}
+#result.on{display:grid}
+.rleft,.rright{display:flex;flex-direction:column;gap:12px}
+#resHead{font-size:66px;line-height:1;display:flex;align-items:center;gap:20px}
+#resHead .grade{display:grid;place-items:center;width:110px;height:110px;border-radius:20px;border:3px solid var(--gold);font-size:84px;color:var(--gold);background:rgba(232,195,90,.08)}
+#resHead small{display:block;font-family:"Noto Sans KR",sans-serif;font-size:16px;font-weight:400;color:var(--muted);letter-spacing:0;margin-top:6px}
+#resScore{font-size:19px}
+#resScore b{font-family:Gaegu,cursive;font-size:40px;color:#fff;margin:0 3px}
+#resTable{border-collapse:collapse;width:100%;font-size:15px}
+#resTable th,#resTable td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right}
+#resTable th{color:var(--muted);font-weight:600;font-size:13px}
+#resTable th:first-child,#resTable td:first-child{text-align:left}
+#resTable tr.me td{background:rgba(232,195,90,.16);color:#fff;font-weight:700}
+#resSlept{margin:0;color:var(--muted);font-size:14.5px}
+#resSlept b{color:var(--chalk)}
+#resReward{font-size:15px;display:flex;flex-direction:column;gap:5px}
+#resReward .note{margin:2px 0 0}
+#resReward .title{color:var(--gold);font-weight:700}
+#chartCv{width:520px;height:150px;display:block}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+
+<section id="lobby" class="screen on">
+  <div class="lcol">
+    <h1 class="chalk">마법의 역사 <small>보충 수업</small></h1>
+    <p class="sub">메이플스토리 × 해리 포터 · 빈스 교수의 100명 O/X 퀴즈 · 틀리면 잠들어요 · 게임성 검증용 프로토타입</p>
+    <div class="hero"><canvas id="heroCv" width="680" height="230"></canvas></div>
+    <div class="box">
+      <h3>규칙 한눈에</h3>
+      <ul class="rules">
+        <li>문제 20개. 해리 포터 문제와 메이플 문제가 번갈아 나와요. 1~5번 쉬움, 6~15번 보통, 16~20번 어려움.</li>
+        <li>칠판에 문제가 뜨면 <b>10초 안에</b> 맞다고 생각하면 왼쪽 <b class="o">O 구역</b>, 아니면 오른쪽 <b class="x">X 구역</b>으로 걸어가요.</li>
+        <li>시간이 끝날 때 <b>가운데 선 위</b>나 구역 밖에 있으면 틀린 걸로 봐요. 정답 공개는 5초.</li>
+        <li>한 번 틀리면 잠들어서 교실 구석에 누워요. 끝까지 구경해도 되고 바로 나가도 돼요.</li>
+        <li>보상은 맞힌 문제 수로 받아요. 잠들어도 출석은 인정돼요.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>조작</h3>
+      <div class="keys">
+        <b><span class="kbd">←</span><span class="kbd">→</span></b><span>걷기 (<span class="kbd">A</span><span class="kbd">D</span>도 돼요)</span>
+        <b><span class="kbd">Space</span></b><span>점프 (<span class="kbd">Alt</span>도 돼요)</span>
+        <b><span class="kbd">Shift</span></b><span>텔레포트 (이동 스킬, 잠깐 쿨타임). 공격 스킬은 교실에서 막혀 있어요</span>
+        <b>마우스</b><span>바닥을 누르면 그 자리로 걸어가요 · <span class="kbd">Esc</span> 일시정지</span>
+      </div>
+    </div>
+  </div>
+  <div class="rcol">
+    <div class="box">
+      <h3>다음 회차</h3>
+      <div class="next"><span class="chalk" id="nextTime">--:--</span><span id="nextInfo">매일 0·15·30·45분 · 시작 1분 전부터 입장</span></div>
+      <p class="note">1반 · 정원 100명 (다 차면 2반이 열려요). 프로토는 회차를 기다리지 않고 바로 들어가요.</p>
+    </div>
+    <div class="box"><h3>내 기숙사</h3><div class="seg" id="houseSeg"></div></div>
+    <div class="box">
+      <h3>이번 주 출석</h3>
+      <div class="seg" id="attSeg"></div>
+      <p class="note" id="attNote"></p>
+    </div>
+    <button class="btn gold big" id="startBtn">교실 들어가기</button>
+    <details class="box test"><summary>테스트 설정</summary>
+      <label>게임 속도 <span class="seg sm" id="speedSeg"></span></label>
+      <label>입장 대기 <span class="seg sm" id="entrySeg"></span></label>
+      <label>다른 학생 99명 <span class="seg sm" id="mixSeg"></span></label>
+      <label>첫 문제 분야 <span class="seg sm" id="firstSeg"></span></label>
+      <label>칠판에 정답 미리 보기 <input type="checkbox" id="peekChk"></label>
+      <label>내 캐릭터도 AI가 풀기 <span class="seg sm" id="autoSeg"></span></label>
+    </details>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <canvas id="cv"></canvas>
+  <div id="hudTop">
+    <div class="hl">
+      <span class="pill"><b>1반</b> <span id="hSession">--:--</span> 회차</span>
+      <span class="pill" id="hQ">입장 중</span>
+      <span class="chip" id="hField"></span>
+      <span class="chip dim" id="hDiff"></span>
+    </div>
+    <div class="hr">
+      <div class="awake"><small>깨어 있는 학생</small><b id="hAwake">0</b><span id="hPresent">/ 0</span></div>
+      <div class="mine"><small>맞힌 문제 <b id="hMine">0</b><em id="hTier"></em></small><div id="tierBar"></div></div>
+    </div>
+  </div>
+  <div id="board" class="chalk"><div id="bTop"></div><div id="bMain"></div><div id="bSub"></div><div id="bPeek"></div></div>
+  <div id="timer"><div class="ring"></div><b id="tNum">10</b><small>남은 시간</small></div>
+  <div id="say"></div>
+  <div id="banner" class="chalk"></div>
+  <div id="toast"></div>
+  <div id="cornerLbl">교실 구석 · 잠든 학생 <b id="hSleep">0</b>명</div>
+  <div id="ctl">
+    <div id="ctlKeys"><span class="kbd">←</span><span class="kbd">→</span> 걷기 · <span class="kbd">Space</span> 점프 · <span class="kbd">Shift</span> 텔레포트 <i id="teleCd"></i></div>
+    <div class="row" id="ctlBtns">
+      <button class="btn small" id="goO">O 쪽으로</button><button class="btn small" id="goX">X 쪽으로</button>
+      <button class="btn small" id="ffBtn" hidden>빨리 보기</button><button class="btn small gold" id="leaveBtn" hidden>교실 나가기</button>
+    </div>
+  </div>
+  <div id="pause" class="overlay" hidden><div class="box"><h2 class="chalk">일시정지</h2><p class="note">진짜 회차는 멈추지 않아요. 프로토에서만 멈춰요.</p><div class="row"><button class="btn gold" id="resumeBtn">계속하기</button><button class="btn" id="quitBtn">로비로</button></div></div></div>
+  <div id="focusHint" hidden>화면을 한 번 클릭하면 키보드로 조작할 수 있어요</div>
+</section>
+
+<section id="result" class="screen">
+  <div class="rleft">
+    <div id="resHead" class="chalk"></div>
+    <div id="resScore"></div>
+    <table id="resTable"></table>
+    <p id="resSlept"></p>
+  </div>
+  <div class="rright">
+    <div class="box"><h3>보상</h3><div id="resReward"></div></div>
+    <div class="box"><h3>이번 회차 깨어 있던 학생</h3><canvas id="chartCv" width="520" height="150"></canvas><p class="note" id="chartNote"></p></div>
+    <div class="row"><button class="btn gold" id="againBtn">다시 하기 (다음 회차)</button><button class="btn" id="exitBtn">로비로</button></div>
+  </div>
+</section>
+
+</div></div>
+
+<script>
+"use strict";
+{
+// ===== 수치와 데이터 (기획서 '마법의 역사 (보충 수업)', 수치가 없는 곳은 프로토 가안) =====
+const CFG = {
+  capacity: 100,        // 교실당 정원 (기획서)
+  questions: 20,        // 해리 포터 10 + 메이플 10, 번갈아 (기획서)
+  askTime: 10,          // 답을 고르는 시간 (기획서)
+  revealTime: 5,        // 정답 공개 (기획서)
+  entryTime: 60,        // 시작 1분 전부터 입장 (기획서). 프로토는 테스트 설정에서 줄일 수 있음
+  sessionEvery: 15,     // 매일 0·15·30·45분 (기획서)
+  // 교실 바닥 (화면 x 좌표, 가안). 학생 발 위치 x로 구역을 판정
+  wallL: 30, wallR: 1250,
+  zoneO: [50, 600],     // 왼쪽 O 구역
+  line: [600, 680],     // 가운데 선 (여기 서 있으면 틀림)
+  zoneX: [680, 1230],   // 오른쪽 X 구역 (양쪽 벽 옆 20px은 '구역 밖')
+  walk: 260,            // 걷는 속도 px/s (가안: 끝에서 끝까지 약 4.5초)
+  jumpV: 560, grav: 1700, // 점프는 보기용. 판정은 x로만
+  tele: { dist: 170, cd: 1.6 }, // 이동 스킬(텔레포트·플래시 점프 대신) 가안
+  doze: 2.4,            // 틀린 자리에서 꾸벅꾸벅 조는 시간, 그 뒤 구석으로 옮겨짐 (가안)
+  carry: 0.9,           // 구석으로 옮겨지는 연출 시간 (가안)
+  laneTop: 468, laneBot: 586, playerLane: 594, // 학생이 서는 깊이(보기용)
+};
+
+// 난이도: 1~5번 쉬움, 6~15번 보통, 16~20번 어려움 (기획서)
+// acc = 문제 은행 평균 정답률. 쉬움 90%·보통 80%는 기획서 밸런스 기준, 어려움 65%는 가안
+const DIFF = {
+  easy:   { name: '쉬움',   acc: 0.90 },
+  normal: { name: '보통',   acc: 0.80 },
+  hard:   { name: '어려움', acc: 0.65 },
+};
+function diffOf(i) { return i < 5 ? 'easy' : i < 15 ? 'normal' : 'hard'; }
+
+const FIELDS = {
+  hp:    { name: '해리 포터', short: 'HP', color: '#d9a441' },
+  maple: { name: '메이플',    short: 'M',  color: '#f07a2e' },
+};
+
+// 보상: 맞힌 문제 수 구간 (기획서). 성적 글자는 같은 기숙사 점수를 주는 요일 수업 성적표(마법약) 칸
+const TIERS = [
+  { min: 0,  max: 4,  coin: 15, house: 10, grade: 'D' },
+  { min: 5,  max: 9,  coin: 15, house: 20, grade: 'P' },
+  { min: 10, max: 14, coin: 20, house: 30, grade: 'A' },
+  { min: 15, max: 19, coin: 25, house: 40, grade: 'E' },
+  { min: 20, max: 20, coin: 30, house: 50, grade: 'O' },
+];
+const GRADES = { O: '우수', E: '기대 이상', A: '합격', P: '미흡', D: '형편없음', T: '트롤' };
+const TITLE_ALL = '빈스 교수 앞에서도 깨어 있던 학생';
+function tierOf(n) { return TIERS.find(t => n >= t.min && n <= t.max); }
+
+const HOUSES = [
+  { id: 'g', name: '그리핀도르', c1: '#a8322d', c2: '#e3b341' },
+  { id: 's', name: '슬리데린',   c1: '#2f6b46', c2: '#c9ced6' },
+  { id: 'r', name: '래번클로',   c1: '#2d4f9e', c2: '#b9884a' },
+  { id: 'h', name: '후플푸프',   c1: '#e2b23a', c2: '#2b2622' },
+];
+
+// 학생(봇) 구성 가안. k = 분야별 아는 정도(로짓 이동). 0이면 문제 은행 평균 정답률 그대로
+const BOT_TYPES = [
+  { id: 'both',   name: '둘 다 잘 아는 학생', share: 0.15, k: { hp: 1.2,  maple: 1.2 } },
+  { id: 'hpfan',  name: '해리 포터 팬',      share: 0.30, k: { hp: 0.9,  maple: -0.9 } },
+  { id: 'maple',  name: '메이플 유저',       share: 0.30, k: { hp: -0.9, maple: 0.9 } },
+  { id: 'casual', name: '가볍게 온 학생',    share: 0.25, k: { hp: -0.4, maple: -0.4 } },
+];
+const BOT_NOISE = 0.3;
+
+// 플레이어 아는 정도 (밸런스 시뮬레이션과 '내 캐릭터 AI' 테스트용)
+const PLAYER_PROFILES = [
+  { id: 'new',   name: '처음 온 학생',    k: { hp: -0.8, maple: -0.8 } },
+  { id: 'hp',    name: '해리 포터만 앎',  k: { hp: 1.0,  maple: -1.2 } },
+  { id: 'maple', name: '메이플만 앎',     k: { hp: -1.2, maple: 1.0 } },
+  { id: 'avg',   name: '둘 다 보통',      k: { hp: 0,    maple: 0 } },
+  { id: 'pro',   name: '둘 다 잘 앎',     k: { hp: 1.5,  maple: 1.5 } },
+];
+
+const NICK_A = ['졸린', '용감한', '느긋한', '조용한', '빨간', '파란', '반짝이는', '배고픈', '수줍은', '씩씩한', '꼼꼼한', '덜렁대는', '단풍', '별빛', '새벽', '구름'];
+const NICK_B = ['부엉이', '빗자루', '달팽이', '두꺼비', '단풍잎', '가마솥', '깃펜', '지팡이', '버섯', '모험가', '마법사', '궁수', '도적', '해적', '전사', '찻잔'];
+
+// ===== 문제 은행 =====
+// 기획서는 1,000개 이상 은행. 프로토는 72문제(해리 포터 36 + 메이플 36). 확실한 사실만 넣음.
+// f 분야, d 난이도, a 정답, why 정답 공개 때 보이는 한 줄, acc 예상 정답률(가안, 학생 평균)
+const POOL = [
+  // --- 해리 포터 · 쉬움 ---
+  { id: 'h-e01', f: 'hp', d: 'easy', a: 'O', acc: .97, q: '호그와트의 기숙사는 4개다.', why: '그리핀도르·슬리데린·래번클로·후플푸프' },
+  { id: 'h-e02', f: 'hp', d: 'easy', a: 'O', acc: .96, q: '해리 포터의 이마에는 번개 모양 흉터가 있다.', why: '아기 때 볼드모트의 저주를 받고 생긴 흉터' },
+  { id: 'h-e03', f: 'hp', d: 'easy', a: 'X', acc: .93, q: '해리 포터는 슬리데린 기숙사 학생이다.', why: '해리는 그리핀도르 학생' },
+  { id: 'h-e04', f: 'hp', d: 'easy', a: 'O', acc: .92, q: '호그와트 급행열차는 킹스크로스 역 9와 4분의 3 승강장에서 출발한다.', why: '9번과 10번 승강장 사이 벽을 지나 들어간다' },
+  { id: 'h-e05', f: 'hp', d: 'easy', a: 'O', acc: .90, q: '머글은 마법을 쓰지 못하는 사람을 부르는 말이다.', why: '해리의 이모네 더즐리 가족도 머글' },
+  { id: 'h-e06', f: 'hp', d: 'easy', a: 'X', acc: .90, q: '그리핀도르 기숙사를 나타내는 동물은 뱀이다.', why: '그리핀도르는 사자, 뱀은 슬리데린' },
+  { id: 'h-e07', f: 'hp', d: 'easy', a: 'O', acc: .88, q: '해리 포터 소설은 모두 7권이다.', why: '마법사의 돌부터 죽음의 성물까지 7권' },
+  { id: 'h-e08', f: 'hp', d: 'easy', a: 'X', acc: .87, q: '헤르미온느 그레인저는 래번클로 기숙사 학생이다.', why: '헤르미온느는 그리핀도르 학생' },
+  { id: 'h-e09', f: 'hp', d: 'easy', a: 'O', acc: .89, q: '퀴디치는 빗자루를 타고 하는 운동 경기다.', why: '마법사들의 인기 스포츠' },
+  { id: 'h-e10', f: 'hp', d: 'easy', a: 'O', acc: .85, q: '해리가 기르는 새의 이름은 헤드위그다.', why: '해그리드가 생일 선물로 사 준 흰 새' },
+  // --- 해리 포터 · 보통 ---
+  { id: 'h-n01', f: 'hp', d: 'normal', a: 'X', acc: .78, q: '해리 포터가 처음 받은 빗자루는 파이어볼트다.', why: '처음 받은 빗자루는 님부스 2000' },
+  { id: 'h-n02', f: 'hp', d: 'normal', a: 'X', acc: .75, q: '퀴디치에서 골든 스니치를 잡는 선수는 파수꾼이다.', why: '스니치는 수색꾼이 잡는다. 파수꾼은 골대를 지킨다' },
+  { id: 'h-n03', f: 'hp', d: 'normal', a: 'O', acc: .84, q: '해리의 대부는 시리우스 블랙이다.', why: '아버지 제임스의 친구 시리우스' },
+  { id: 'h-n04', f: 'hp', d: 'normal', a: 'O', acc: .80, q: '해리는 이모네 집인 프리벳가 4번지에서 자랐다.', why: '더즐리 가족의 집' },
+  { id: 'h-n05', f: 'hp', d: 'normal', a: 'O', acc: .82, q: '볼드모트의 본명은 톰 마볼로 리들이다.', why: '글자를 바꾸면 "나는 볼드모트 경이다"가 된다' },
+  { id: 'h-n06', f: 'hp', d: 'normal', a: 'O', acc: .80, q: '마법사 은행 그린고트는 고블린이 운영한다.', why: '다이애건 앨리의 그린고트 은행' },
+  { id: 'h-n07', f: 'hp', d: 'normal', a: 'X', acc: .76, q: '퀴디치 한 팀은 5명이다.', why: '한 팀은 7명' },
+  { id: 'h-n08', f: 'hp', d: 'normal', a: 'O', acc: .82, q: '리무스 루핀 교수는 늑대인간이다.', why: '보름달이 뜨면 늑대로 변한다' },
+  { id: 'h-n09', f: 'hp', d: 'normal', a: 'X', acc: .78, q: '론 위즐리는 위즐리 집안의 맏아들이다.', why: '맏아들은 빌, 론은 여섯째' },
+  { id: 'h-n10', f: 'hp', d: 'normal', a: 'O', acc: .74, q: '해리의 생일은 7월 31일이다.', why: '11살 생일에 호그와트 입학 소식을 듣는다' },
+  { id: 'h-n11', f: 'hp', d: 'normal', a: 'X', acc: .80, q: '그리핀도르 휴게실은 지하 감옥 쪽에 있다.', why: '그리핀도르는 탑 위, 지하는 슬리데린' },
+  { id: 'h-n12', f: 'hp', d: 'normal', a: 'O', acc: .83, q: '해리의 패트로누스는 수사슴이다.', why: '아버지 제임스의 동물 모습과 같은 수사슴' },
+  { id: 'h-n13', f: 'hp', d: 'normal', a: 'O', acc: .82, q: '해그리드는 반은 거인이다.', why: '어머니가 거인' },
+  { id: 'h-n14', f: 'hp', d: 'normal', a: 'O', acc: .76, q: '호그와트 1학년은 개인 빗자루를 가져올 수 없다.', why: '입학 안내문에 적힌 규칙' },
+  // --- 해리 포터 · 어려움 ---
+  { id: 'h-h01', f: 'hp', d: 'hard', a: 'O', acc: .62, q: '빈스 교수는 교무실 난롯가에서 잠든 뒤, 몸을 두고 일어나 그대로 수업하러 갔다.', why: '그렇게 유령 교수가 되었다' },
+  { id: 'h-h02', f: 'hp', d: 'hard', a: 'O', acc: .58, q: '빈스 교수의 이름은 커스버트다.', why: '커스버트 빈스' },
+  { id: 'h-h03', f: 'hp', d: 'hard', a: 'O', acc: .60, q: '해리는 마법의 역사 O.W.L. 시험 중에 깜빡 졸다가 시리우스가 붙잡힌 환영을 보았다.', why: '불사조 기사단에 나오는 장면' },
+  { id: 'h-h04', f: 'hp', d: 'hard', a: 'X', acc: .68, q: '해리 지팡이의 심은 용의 심근이다.', why: '해리 지팡이의 심은 불사조 깃털' },
+  { id: 'h-h05', f: 'hp', d: 'hard', a: 'O', acc: .70, q: '해리의 지팡이와 볼드모트의 지팡이에는 같은 불사조의 깃털이 들어 있다.', why: '그래서 두 지팡이는 서로 제대로 싸우지 못한다' },
+  { id: 'h-h06', f: 'hp', d: 'hard', a: 'X', acc: .66, q: '해리가 1학년 때 어둠의 마법 방어술 교수는 스네이프였다.', why: '1학년 때는 퀴렐. 스네이프는 마법약 교수였다' },
+  { id: 'h-h07', f: 'hp', d: 'hard', a: 'O', acc: .70, q: '해리가 3학년 때 어둠의 마법 방어술 교수는 리무스 루핀이었다.', why: '해리에게 패트로누스 마법을 가르쳤다' },
+  { id: 'h-h08', f: 'hp', d: 'hard', a: 'O', acc: .62, q: '래번클로 휴게실 문은 암호 대신 수수께끼를 풀어야 열린다.', why: '독수리 문고리가 수수께끼를 낸다' },
+  { id: 'h-h09', f: 'hp', d: 'hard', a: 'X', acc: .64, q: '퀴디치 경기에 쓰는 블러저는 1개다.', why: '블러저는 2개' },
+  { id: 'h-h10', f: 'hp', d: 'hard', a: 'X', acc: .63, q: '그리핀도르의 검은 집요정이 만들었다.', why: '고블린이 만든 검' },
+  { id: 'h-h11', f: 'hp', d: 'hard', a: 'O', acc: .70, q: '마법사의 돌을 만든 사람은 니콜라스 플라멜이다.', why: '덤블도어의 오랜 친구' },
+  { id: 'h-h12', f: 'hp', d: 'hard', a: 'O', acc: .66, q: '해리는 첫 퀴디치 경기에서 스니치를 손이 아니라 입으로 잡았다.', why: '삼킬 뻔했다' },
+  // --- 메이플 · 쉬움 ---
+  { id: 'm-e01', f: 'maple', d: 'easy', a: 'O', acc: .95, q: '메이플 아일랜드에는 달팽이 몬스터가 나온다.', why: '처음 만나는 몬스터 중 하나' },
+  { id: 'm-e02', f: 'maple', d: 'easy', a: 'O', acc: .95, q: '메이플스토리의 돈 단위는 메소다.', why: '몬스터를 잡으면 메소가 떨어진다' },
+  { id: 'm-e03', f: 'maple', d: 'easy', a: 'O', acc: .94, q: '메이플스토리를 상징하는 나뭇잎은 단풍잎이다.', why: '메이플은 단풍나무' },
+  { id: 'm-e04', f: 'maple', d: 'easy', a: 'X', acc: .88, q: '빨간 포션은 MP를, 파란 포션은 HP를 채운다.', why: '빨간 포션이 HP, 파란 포션이 MP' },
+  { id: 'm-e05', f: 'maple', d: 'easy', a: 'O', acc: .90, q: '메이플스토리는 캐릭터를 옆에서 보는 2D 게임이다.', why: '옆으로 걷고 뛰는 횡스크롤 게임' },
+  { id: 'm-e06', f: 'maple', d: 'easy', a: 'X', acc: .93, q: '메이플스토리 캐릭터는 점프를 할 수 없다.', why: '점프는 기본 동작' },
+  { id: 'm-e07', f: 'maple', d: 'easy', a: 'O', acc: .88, q: '헤네시스는 궁수로 전직하는 마을이다.', why: '빅토리아 아일랜드의 궁수 마을' },
+  { id: 'm-e08', f: 'maple', d: 'easy', a: 'O', acc: .90, q: '궁수는 활이나 석궁을 무기로 쓴다.', why: '헌터는 활, 사수는 석궁' },
+  { id: 'm-e09', f: 'maple', d: 'easy', a: 'X', acc: .86, q: '엘리니아는 사막 한가운데 있는 마을이다.', why: '엘리니아는 숲속 마을' },
+  { id: 'm-e10', f: 'maple', d: 'easy', a: 'O', acc: .88, q: '메이플스토리 맵에서는 사다리나 밧줄을 타고 위아래로 오갈 수 있다.', why: '위로 올라가는 기본 방법' },
+  // --- 메이플 · 보통 ---
+  { id: 'm-n01', f: 'maple', d: 'normal', a: 'O', acc: .82, q: '엘리니아는 마법사로 전직하는 마을이다.', why: '숲속의 마법사 마을' },
+  { id: 'm-n02', f: 'maple', d: 'normal', a: 'O', acc: .82, q: '페리온은 전사로 전직하는 마을이다.', why: '바위산의 전사 마을' },
+  { id: 'm-n03', f: 'maple', d: 'normal', a: 'X', acc: .80, q: '커닝시티는 해적으로 전직하는 마을이다.', why: '커닝시티는 도적, 해적은 노틸러스' },
+  { id: 'm-n04', f: 'maple', d: 'normal', a: 'O', acc: .80, q: '전직하기 전 모험가의 직업 이름은 초보자다.', why: '1차 전직 전까지는 초보자' },
+  { id: 'm-n05', f: 'maple', d: 'normal', a: 'O', acc: .80, q: '메이플 아일랜드에서 빅토리아 아일랜드로 갈 때는 배를 탄다.', why: '배를 타고 리스항구에 내린다' },
+  { id: 'm-n06', f: 'maple', d: 'normal', a: 'O', acc: .78, q: '엘나스는 눈 덮인 산에 있는 마을이다.', why: '오르비스 탑을 내려가면 나오는 눈 마을' },
+  { id: 'm-n07', f: 'maple', d: 'normal', a: 'X', acc: .80, q: '루디브리엄은 눈 덮인 산 마을이다.', why: '루디브리엄은 장난감 마을, 눈 덮인 산은 엘나스' },
+  { id: 'm-n08', f: 'maple', d: 'normal', a: 'O', acc: .76, q: '아리안트는 사막 마을이다.', why: '모래바람이 부는 사막 마을' },
+  { id: 'm-n09', f: 'maple', d: 'normal', a: 'X', acc: .80, q: '오르비스는 바닷속에 있는 마을이다.', why: '오르비스는 구름 위, 바닷속은 아쿠아리움' },
+  { id: 'm-n10', f: 'maple', d: 'normal', a: 'O', acc: .80, q: '헤네시스에는 버섯 모양 집들이 있다.', why: '헤네시스의 상징 같은 풍경' },
+  { id: 'm-n11', f: 'maple', d: 'normal', a: 'X', acc: .80, q: '텔레포트는 전사가 쓰는 이동 스킬이다.', why: '텔레포트는 마법사 스킬' },
+  { id: 'm-n12', f: 'maple', d: 'normal', a: 'O', acc: .78, q: '해적은 너클이나 총을 무기로 쓴다.', why: '인파이터는 너클, 건슬링거는 총' },
+  { id: 'm-n13', f: 'maple', d: 'normal', a: 'O', acc: .78, q: '커닝시티에는 지하철이 있다.', why: '커닝시티 지하철' },
+  { id: 'm-n14', f: 'maple', d: 'normal', a: 'O', acc: .82, q: '머쉬맘은 거대한 버섯 몬스터다.', why: '버섯들의 엄마 같은 보스 몬스터' },
+  // --- 메이플 · 어려움 ---
+  { id: 'm-h01', f: 'maple', d: 'hard', a: 'O', acc: .66, q: '자쿰은 엘나스 폐광 깊은 곳에서 만난다.', why: '폐광 깊은 곳의 제단' },
+  { id: 'm-h02', f: 'maple', d: 'hard', a: 'X', acc: .62, q: '자쿰은 팔이 4개다.', why: '자쿰의 팔은 8개' },
+  { id: 'm-h03', f: 'maple', d: 'hard', a: 'O', acc: .64, q: '파풀라투스는 루디브리엄 시계탑에서 만나는 보스다.', why: '시계탑 가장 깊은 곳' },
+  { id: 'm-h04', f: 'maple', d: 'hard', a: 'X', acc: .66, q: '혼테일은 루디브리엄 시계탑에서 만나는 보스다.', why: '혼테일은 리프레, 시계탑은 파풀라투스' },
+  { id: 'm-h05', f: 'maple', d: 'hard', a: 'X', acc: .72, q: '핑크빈은 메이플 아일랜드에서 만나는 보스다.', why: '핑크빈은 시간의 신전에서 만난다' },
+  { id: 'm-h06', f: 'maple', d: 'hard', a: 'O', acc: .66, q: '헤네시스에서 궁수 전직을 돕는 교관은 헬레나다.', why: '궁수 전직관 헬레나' },
+  { id: 'm-h07', f: 'maple', d: 'hard', a: 'X', acc: .64, q: '엘리니아의 마법사 전직 교관은 다크로드다.', why: '마법사 교관은 하인즈, 다크로드는 커닝시티 도적 교관' },
+  { id: 'm-h08', f: 'maple', d: 'hard', a: 'O', acc: .62, q: '궁수 2차 전직은 헌터와 사수로 나뉜다.', why: '활을 쓰는 헌터, 석궁을 쓰는 사수' },
+  { id: 'm-h09', f: 'maple', d: 'hard', a: 'O', acc: .64, q: '전사 2차 전직은 파이터, 페이지, 스피어맨이다.', why: '모험가 전사의 세 갈래' },
+  { id: 'm-h10', f: 'maple', d: 'hard', a: 'O', acc: .62, q: '메이플 아일랜드에서 빅토리아 아일랜드로 가는 배는 사우스페리에서 탄다.', why: '메이플 아일랜드의 항구 사우스페리' },
+  { id: 'm-h11', f: 'maple', d: 'hard', a: 'O', acc: .60, q: '메이플스토리는 2003년에 한국에서 서비스를 시작했다.', why: '2003년 시작' },
+  { id: 'm-h12', f: 'maple', d: 'hard', a: 'O', acc: .66, q: '슬리피우드 근처에는 개미굴이 있다.', why: '슬리피우드 옆 개미굴 던전' },
+];
+
+const BINNS_LINES = {
+  entry: ['자리에 앉… 아니, 서 주세요. 곧 시작합니다.', '오늘도 출석부를 펼쳐 볼까요…'],
+  ask: ['다음 문제입니다.', '자, 칠판을 보세요.', '천천히… 아니, 10초 안에 고르세요.', '이건 아주 중요한 내용입니다…'],
+  reveal: ['정답을 공개하겠습니다.', '틀린 학생은… 벌써 졸고 있군요.', '맞힌 학생들, 아직 깨어 있군요.'],
+  allAsleep: ['…모두 잠들었군요. 오늘 수업은 여기까지.'],
+  end: ['끝까지 깨어 있던 학생이 있다니, 놀랍군요.', '오늘 수업은 여기까지입니다.'],
+};
+
+if (typeof module !== 'undefined') module.exports = { CFG, DIFF, FIELDS, TIERS, GRADES, HOUSES, BOT_TYPES, PLAYER_PROFILES, POOL };
+
+// ===== 규칙 (화면과 분리: node에서도 그대로 돎) =====
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function gauss(rand) { let u = 0, v = 0; while (u === 0) u = rand(); v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const otherSide = a => a === 'O' ? 'X' : 'O';
+
+// 발 위치 x로 구역 판정. 가운데 선 위나 구역 밖이면 틀림 (기획서 수업 규칙 3)
+function zoneOf(x) {
+  if (x >= CFG.line[0] && x <= CFG.line[1]) return 'line';
+  if (x >= CFG.zoneO[0] && x < CFG.line[0]) return 'O';
+  if (x > CFG.line[1] && x <= CFG.zoneX[1]) return 'X';
+  return 'out';
+}
+
+// 회차마다 문제 은행에서 20문제: 분야 번갈아, 1~5 쉬움 · 6~15 보통 · 16~20 어려움
+function pickQuestions(rand, first) {
+  const second = first === 'hp' ? 'maple' : 'hp';
+  const used = new Set(); const out = [];
+  for (let i = 0; i < CFG.questions; i++) {
+    const f = i % 2 === 0 ? first : second, d = diffOf(i);
+    let c = POOL.filter(q => q.f === f && q.d === d && !used.has(q.id));
+    if (!c.length) c = POOL.filter(q => q.f === f && q.d === d);
+    const q = c[Math.floor(rand() * c.length)]; used.add(q.id); out.push(q);
+  }
+  return out;
+}
+
+function nickname(rand, taken) {
+  for (let k = 0; k < 20; k++) {
+    const n = NICK_A[Math.floor(rand() * NICK_A.length)] + NICK_B[Math.floor(rand() * NICK_B.length)] + (rand() < 0.45 ? Math.floor(rand() * 99 + 1) : '');
+    if (!taken.has(n)) { taken.add(n); return n; }
+  }
+  return '학생' + taken.size;
+}
+
+function pickType(rand) { let r = rand(); for (const t of BOT_TYPES) { if ((r -= t.share) < 0) return t; } return BOT_TYPES[BOT_TYPES.length - 1]; }
+
+// o: { seed, n, entry, first('hp'|'maple'|'random'), uniform, player:{name,house,auto(profile id|null)} | null }
+function newSession(o = {}) {
+  const rand = mulberry32(o.seed ?? 1);
+  const n = o.n ?? CFG.capacity;
+  const first = o.first === 'hp' || o.first === 'maple' ? o.first : (rand() < 0.5 ? 'hp' : 'maple');
+  const st = {
+    rand, n, t: 0, phase: 'entry', phaseT: o.entry ?? CFG.entryTime, entry: o.entry ?? CFG.entryTime,
+    qi: -1, qs: pickQuestions(rand, first), first, uniform: !!o.uniform,
+    students: [], hist: [], ev: [], slotN: 0, over: false, endReason: null,
+    input: { dir: 0, jump: false, tele: false, tx: null },
+  };
+  const taken = new Set();
+  for (let i = 0; i < n; i++) {
+    const isP = i === 0 && !!o.player;
+    let k, type = null;
+    if (isP) { const pr = PLAYER_PROFILES.find(p => p.id === o.player.auto); k = pr ? { ...pr.k } : { hp: 0, maple: 0 }; }
+    else if (st.uniform) k = { hp: 0, maple: 0 };
+    else { type = pickType(rand); k = { hp: type.k.hp + gauss(rand) * BOT_NOISE, maple: type.k.maple + gauss(rand) * BOT_NOISE }; }
+    const house = isP ? o.player.house : HOUSES[Math.floor(rand() * 4)].id;
+    st.students.push({
+      id: i, player: isP, auto: isP ? !!o.player.auto : true, name: isP ? o.player.name : nickname(rand, taken), house, type: type && type.id, k,
+      x: isP ? 640 + (rand() - 0.5) * 80 : CFG.zoneO[0] + 20 + rand() * (CFG.zoneX[1] - CFG.zoneO[0] - 40),
+      y: isP ? CFG.playerLane : CFG.laneTop + rand() * (CFG.laneBot - CFG.laneTop),
+      z: 0, vz: 0, face: rand() < 0.5 ? 1 : -1, walking: false,
+      inAt: isP ? 0 : Math.pow(rand(), 0.7) * st.entry * 0.85, present: false,
+      state: 'awake', correct: 0, sleptQ: -1, wrongZone: null, dozeT: 0, carryT: 0, slot: -1,
+      tx: null, teleCd: 0, mage: rand() < 0.2, ai: null, wanderT: rand() * 3, seat: rand(),
+    });
+  }
+  return st;
+}
+
+const curQ = st => st.qs[st.qi] || null;
+function awakeCount(st) { let c = 0; for (const s of st.students) if (s.present && s.state === 'awake') c++; return c; }
+function presentCount(st) { let c = 0; for (const s of st.students) if (s.present) c++; return c; }
+function playerOf(st) { return st.students[0] && st.students[0].player ? st.students[0] : null; }
+
+function walkTo(s, dt) {
+  if (s.tx == null) { s.walking = false; return; }
+  const d = s.tx - s.x;
+  if (Math.abs(d) < 1) { s.x = s.tx; s.tx = null; s.walking = false; return; }
+  s.face = d > 0 ? 1 : -1; s.walking = true;
+  const step = CFG.walk * dt; s.x += Math.abs(d) <= step ? d : Math.sign(d) * step;
+}
+function jump(s) { if (s.z <= 0) { s.vz = CFG.jumpV; s.z = 0.01; } }
+function teleport(st, s, dirHint) {
+  if (s.teleCd > 0 || s.state !== 'awake') return false;
+  const dir = dirHint || s.face; const from = s.x;
+  let to = clamp(s.x + dir * CFG.tele.dist, CFG.wallL, CFG.wallR);
+  if (s.tx != null && Math.sign(s.tx - from) === dir && Math.abs(s.tx - from) < CFG.tele.dist) to = s.tx;
+  s.x = to; s.face = dir; s.teleCd = CFG.tele.cd;
+  st.ev.push({ type: 'tele', id: s.id, from, to });
+  return true;
+}
+
+function startQuestion(st) {
+  st.qi++; st.phase = 'ask'; st.phaseT = CFG.askTime;
+  const q = curQ(st);
+  for (const s of st.students) if (s.present && s.state === 'awake' && s.auto) aiPlanQuestion(st, s, q, st.rand);
+  st.ev.push({ type: 'ask', qi: st.qi });
+}
+
+function judge(st) {
+  const q = curQ(st); const zones = { O: 0, X: 0, line: 0, out: 0 }; let before = 0, wrong = 0;
+  for (const s of st.students) {
+    if (!s.present || s.state !== 'awake') continue;
+    before++; const z = zoneOf(s.x); zones[z]++;
+    if (z === q.a) s.correct++;
+    else { s.state = 'doze'; s.dozeT = CFG.doze; s.sleptQ = st.qi; s.wrongZone = z; s.tx = null; s.walking = false; wrong++; }
+  }
+  const h = { qi: st.qi, f: q.f, d: q.d, before, after: before - wrong, zones };
+  st.hist.push(h);
+  st.phase = 'reveal'; st.phaseT = CFG.revealTime;
+  st.ev.push({ type: 'judge', qi: st.qi, ...h });
+}
+
+function endSession(st, reason) {
+  st.phase = 'end'; st.over = true; st.endReason = reason;
+  st.ev.push({ type: 'end', reason });
+}
+
+function stepSession(st, dt) {
+  if (st.over) return;
+  st.t += dt; st.phaseT -= dt;
+  const inp = st.input;
+  for (const s of st.students) {
+    if (!s.present) {
+      if (st.phase !== 'entry' || st.entry - st.phaseT >= s.inAt) { s.present = true; st.ev.push({ type: 'in', id: s.id }); }
+      else continue;
+    }
+    if (s.teleCd > 0) s.teleCd -= dt;
+    if (s.state === 'awake') {
+      if (s.player && !s.auto) {
+        if (inp.dir) { s.tx = null; s.face = inp.dir; s.walking = true; s.x = clamp(s.x + inp.dir * CFG.walk * dt, CFG.wallL, CFG.wallR); }
+        else if (inp.tx != null) { s.tx = clamp(inp.tx, CFG.wallL, CFG.wallR); inp.tx = null; walkTo(s, dt); }
+        else walkTo(s, dt);
+        if (inp.jump) { jump(s); inp.jump = false; }
+        if (inp.tele) { teleport(st, s, inp.dir || 0); inp.tele = false; }
+      } else aiStep(st, s, dt);
+    } else if (s.state === 'doze') {
+      s.dozeT -= dt; if (s.dozeT <= 0) { s.state = 'carry'; s.carryT = CFG.carry; s.slot = st.slotN++; s.fromX = s.x; s.fromY = s.y; }
+    } else if (s.state === 'carry') {
+      s.carryT -= dt; if (s.carryT <= 0) { s.state = 'asleep'; st.ev.push({ type: 'asleep', id: s.id }); }
+    }
+    if (s.z > 0 || s.vz > 0) { s.vz -= CFG.grav * dt; s.z += s.vz * dt; if (s.z <= 0) { s.z = 0; s.vz = 0; } }
+  }
+  if (st.phaseT > 0) return;
+  if (st.phase === 'entry') startQuestion(st);
+  else if (st.phase === 'ask') judge(st);
+  else if (st.phase === 'reveal') {
+    if (awakeCount(st) === 0) endSession(st, 'allAsleep');
+    else if (st.qi >= CFG.questions - 1) endSession(st, 'done');
+    else startQuestion(st);
+  }
+}
+
+// 결과: 맞힌 수, 보상 구간, 등수
+function resultOf(st, s, attendanceOpen) {
+  const tier = tierOf(s.correct);
+  let rank = 1; for (const o of st.students) if (o.present && o.correct > s.correct) rank++;
+  let same = 0; for (const o of st.students) if (o.present && o.correct === s.correct) same++;
+  const survivors = st.students.filter(o => o.present && o.state === 'awake').length;
+  return {
+    correct: s.correct, tier, grade: tier.grade, rank, same, survivors, present: presentCount(st),
+    sleptQ: s.sleptQ, wrongZone: s.wrongZone, allCorrect: s.correct === CFG.questions,
+    reward: attendanceOpen ? { coin: tier.coin, house: tier.house, stamp: 1, attendance: 1, title: s.correct === CFG.questions ? TITLE_ALL : null } : null,
+  };
+}
+
+// 헤드리스 한 회차 (밸런스 시뮬레이션용). 플레이어 자리(0번)도 AI가 profile로 품
+function runSession(o) {
+  const st = newSession({ ...o, entry: o.entry ?? 3 });
+  const dt = o.dt ?? 0.1; let guard = 0;
+  while (!st.over && guard++ < 100000) { stepSession(st, dt); st.ev.length = 0; }
+  return st;
+}
+
+if (typeof module !== 'undefined') module.exports = { mulberry32, zoneOf, pickQuestions, newSession, stepSession, resultOf, runSession, awakeCount, presentCount };
+
+// ===== 학생 봇 (나머지 99명). 문제마다 정답률로 답을 정하고, 사람처럼 늦게 출발하거나 마음을 바꿈 =====
+const logit = p => Math.log(p / (1 - p));
+const sigm = x => 1 / (1 + Math.exp(-x));
+
+// 이 학생이 이 문제를 맞힐 확률. 기획서 계산 모드(uniform)면 난이도별 평균 정답률 그대로
+function accFor(st, s, q) {
+  const base = st.uniform && !s.player ? DIFF[q.d].acc : q.acc;
+  const k = s.k ? s.k[q.f] || 0 : 0;
+  return k ? sigm(logit(base) + k) : base;
+}
+
+function pickX(zone, rand) {
+  if (zone === 'line') return CFG.line[0] + 10 + rand() * (CFG.line[1] - CFG.line[0] - 20);
+  // 가운데 쪽으로 조금 몰리게 (사람들은 선 근처에서 망설임)
+  const u = Math.pow(rand(), 1.35);
+  return zone === 'O' ? CFG.line[0] - 14 - u * (CFG.line[0] - CFG.zoneO[0] - 34) : CFG.line[1] + 14 + u * (CFG.zoneX[1] - CFG.line[1] - 34);
+}
+function nearLineX(zone, rand) { return zone === 'O' ? CFG.line[0] - 30 - rand() * 150 : CFG.line[1] + 30 + rand() * 150; }
+
+function aiPlanQuestion(st, s, q, rand) {
+  const p = accFor(st, s, q);
+  const right = rand() < p;
+  const side = right ? q.a : otherSide(q.a);
+  // 틀릴 학생 일부는 끝까지 못 정하고 가운데 선 위에 서 있음 (어차피 틀림)
+  const finalZone = !right && rand() < 0.12 ? 'line' : side;
+  const hard = q.d === 'hard';
+  const steps = [];
+  let tx = zoneOf(s.x) === finalZone && rand() < 0.65 ? s.x : pickX(finalZone, rand);
+  let t = 0.4 + rand() * (hard ? 4.2 : 3.0);
+  const waver = finalZone !== 'line' && rand() < (hard ? 0.25 : 0.12);
+  let from = s.x;
+  if (waver) {
+    const fx = nearLineX(otherSide(finalZone), rand);
+    t = 0.3 + rand() * 1.8; steps.push({ t, tx: fx }); from = fx;
+    t = t + 1.4 + rand() * 2.2;
+    tx = nearLineX(finalZone, rand);
+  }
+  // 10초 안에 도착할 수 있게 출발 시각 조정
+  const need = Math.abs(tx - from) / CFG.walk;
+  if (t + need > CFG.askTime - 1.0) t = Math.max(0.1, CFG.askTime - 1.0 - need);
+  steps.push({ t, tx });
+  s.ai = { steps, i: 0, jumpy: rand() < 0.18, jumpT: 0.5 + rand() * 3 };
+}
+
+function aiStep(st, s, dt) {
+  const a = s.ai;
+  if (st.phase === 'ask' && a) {
+    const el = CFG.askTime - st.phaseT;
+    while (a.i < a.steps.length && el >= a.steps[a.i].t) { s.tx = a.steps[a.i].tx; a.i++; }
+    // 마법사 학생은 멀리 갈 때 텔레포트 (교실에서 이동 스킬은 쓸 수 있음)
+    if (s.mage && s.tx != null && Math.abs(s.tx - s.x) > 260 && s.teleCd <= 0) teleport(st, s, Math.sign(s.tx - s.x));
+    if (a.jumpy) { a.jumpT -= dt; if (a.jumpT <= 0) { jump(s); a.jumpT = 0.8 + st.rand() * 2.5; } }
+  } else if (st.phase === 'entry') {
+    // 입장 대기 중에는 조금씩 서성임 (보기용)
+    s.wanderT -= dt;
+    if (s.wanderT <= 0) { s.wanderT = 2 + st.rand() * 5; if (st.rand() < 0.5) s.tx = clamp(s.x + (st.rand() - 0.5) * 220, CFG.zoneO[0] + 10, CFG.zoneX[1] - 10); }
+  }
+  walkTo(s, dt);
+}
+
+if (typeof module !== 'undefined') module.exports = { accFor, aiPlanQuestion, aiStep };
+
+// ===== 그림 (모두 도형으로 직접 그림. 인물·몬스터는 이름표 달린 토큰) =====
+const SKIN_TONES = ['#f3d2b3', '#e8bf98', '#d6a57c', '#b98260', '#f6dcc4', '#8f5f43'];
+const HAIR = ['#2b2118', '#5a3a22', '#8b5a2b', '#c98b3c', '#e3c27a', '#a23b22', '#3b3b45', '#d9d3c7'];
+function hashf(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function houseOf(id) { return HOUSES.find(h => h.id === id) || HOUSES[0]; }
+
+// 교실 배경 (한 번만 그려 둠)
+function makeClassroom(W = 1280, H = 720) {
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = c.getContext('2d');
+  // 벽
+  let gr = g.createLinearGradient(0, 0, 0, 440); gr.addColorStop(0, '#2f2a33'); gr.addColorStop(1, '#4a4148'); g.fillStyle = gr; g.fillRect(0, 0, W, 444);
+  // 돌 벽돌
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1;
+  for (let y = 60, r = 0; y < 444; y += 34, r++) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); for (let x = (r % 2) * 40; x < W; x += 80) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 34); g.stroke(); } }
+  // 창문 (빛)
+  for (const wx of [70, 1130]) {
+    g.save(); g.fillStyle = '#1a1820'; g.beginPath(); g.moveTo(wx, 250); g.lineTo(wx, 120); g.arc(wx + 40, 120, 40, Math.PI, 0); g.lineTo(wx + 80, 250); g.closePath(); g.fill();
+    const lg = g.createLinearGradient(wx, 80, wx + 80, 250); lg.addColorStop(0, 'rgba(255,236,190,.55)'); lg.addColorStop(1, 'rgba(255,214,150,.18)'); g.fillStyle = lg;
+    g.beginPath(); g.moveTo(wx + 6, 244); g.lineTo(wx + 6, 122); g.arc(wx + 40, 122, 34, Math.PI, 0); g.lineTo(wx + 74, 244); g.closePath(); g.fill();
+    g.strokeStyle = '#1a1820'; g.lineWidth = 4; g.beginPath(); g.moveTo(wx + 40, 88); g.lineTo(wx + 40, 244); g.moveTo(wx + 6, 170); g.lineTo(wx + 74, 170); g.stroke();
+    g.restore();
+  }
+  // 칠판
+  g.fillStyle = '#6b4a2e'; g.beginPath(); g.roundRect(292, 62, 696, 182, 10); g.fill();
+  gr = g.createLinearGradient(0, 70, 0, 236); gr.addColorStop(0, '#2c4a3c'); gr.addColorStop(1, '#223a30'); g.fillStyle = gr; g.fillRect(304, 72, 672, 162);
+  g.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(320 + hashf(i) * 640, 90 + hashf(i + 9) * 130, 30 + hashf(i + 3) * 60, 6, hashf(i + 5) - 0.5, 0, 7); g.fill(); }
+  g.fillStyle = '#5a3d25'; g.fillRect(300, 236, 680, 8); g.fillStyle = '#efe9da'; g.fillRect(360, 232, 26, 5); g.fillRect(400, 233, 14, 4);
+  // 바닥 (나무 판자)
+  gr = g.createLinearGradient(0, 444, 0, 612); gr.addColorStop(0, '#6e4f36'); gr.addColorStop(1, '#8a6545'); g.fillStyle = gr; g.fillRect(0, 444, W, 168);
+  g.strokeStyle = 'rgba(0,0,0,.16)'; for (let y = 456; y < 612; y += 22) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = '#3a2c24'; g.fillRect(0, 440, W, 6);
+  // 교실 구석 (아래 띠)
+  g.fillStyle = '#231c1d'; g.fillRect(0, 612, W, 108);
+  g.fillStyle = '#4b3550'; g.beginPath(); g.roundRect(14, 626, 852, 88, 12); g.fill();
+  g.strokeStyle = 'rgba(232,195,90,.35)'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.roundRect(20, 632, 840, 76, 10); g.stroke(); g.setLineDash([]);
+  return c;
+}
+
+// 구역 바닥 칠하기 + 벽의 O·X 표지 (정답 공개 때 빛남)
+function drawZones(g, reveal, ans, t) {
+  const y0 = 446, y1 = 612;
+  const zO = CFG.zoneO, zX = CFG.zoneX, ln = CFG.line;
+  const lit = z => reveal && ans === z, dim = z => reveal && ans !== z;
+  g.save();
+  g.fillStyle = lit('O') ? 'rgba(90,170,255,.38)' : dim('O') ? 'rgba(20,20,30,.35)' : 'rgba(90,170,255,.14)'; g.fillRect(zO[0], y0, zO[1] - zO[0], y1 - y0);
+  g.fillStyle = lit('X') ? 'rgba(255,110,90,.38)' : dim('X') ? 'rgba(20,20,30,.35)' : 'rgba(255,110,90,.14)'; g.fillRect(ln[1], y0, zX[1] - ln[1], y1 - y0);
+  // 가운데 선: 노란 빗금
+  g.fillStyle = 'rgba(30,24,20,.55)'; g.fillRect(ln[0], y0, ln[1] - ln[0], y1 - y0);
+  g.beginPath(); g.rect(ln[0], y0, ln[1] - ln[0], y1 - y0); g.clip();
+  g.strokeStyle = 'rgba(240,200,80,.55)'; g.lineWidth = 8;
+  for (let k = -200; k < 200; k += 22) { g.beginPath(); g.moveTo(ln[0] + k, y1); g.lineTo(ln[0] + k + 170, y0); g.stroke(); }
+  g.restore();
+  g.save(); g.strokeStyle = '#f4e3a0'; g.lineWidth = 3; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(640, y0); g.lineTo(640, y1); g.stroke(); g.restore();
+  g.save(); g.font = '700 15px "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(244,227,160,.9)'; g.fillText('가운데 선', 640, 608); g.restore();
+  // 벽 표지
+  const glow = 0.5 + 0.5 * Math.sin(t * 6);
+  g.save(); g.lineWidth = 16; g.lineCap = 'round';
+  g.shadowColor = lit('O') ? `rgba(120,190,255,${0.6 + glow * 0.4})` : 'transparent'; g.shadowBlur = lit('O') ? 30 : 0;
+  g.strokeStyle = dim('O') ? 'rgba(130,160,200,.35)' : '#8cc8ff'; g.beginPath(); g.arc(325, 340, 62, 0, 7); g.stroke();
+  g.shadowColor = lit('X') ? `rgba(255,140,120,${0.6 + glow * 0.4})` : 'transparent'; g.shadowBlur = lit('X') ? 30 : 0;
+  g.strokeStyle = dim('X') ? 'rgba(200,140,130,.35)' : '#ff8a74'; g.beginPath(); g.moveTo(905, 290); g.lineTo(1005, 390); g.moveTo(1005, 290); g.lineTo(905, 390); g.stroke();
+  g.restore();
+  g.save(); g.font = '700 16px "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.75)';
+  g.textAlign = 'left'; g.fillText('O 구역 · 맞다', 404, 346); g.textAlign = 'right'; g.fillText('아니다 · X 구역', 876, 346); g.restore();
+}
+
+// 빈스 교수: 반투명 유령 토큰 (이름표로만 표시)
+function drawBinns(g, x, y, t) {
+  const fy = y + Math.sin(t * 1.6) * 6;
+  g.save(); g.globalAlpha = 0.78;
+  const gr = g.createLinearGradient(0, fy - 60, 0, fy + 60); gr.addColorStop(0, 'rgba(225,240,255,.95)'); gr.addColorStop(1, 'rgba(180,210,240,.15)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(x - 30, fy - 10);
+  g.bezierCurveTo(x - 32, fy - 74, x + 32, fy - 74, x + 30, fy - 10);
+  g.lineTo(x + 34, fy + 52);
+  for (let i = 0; i < 4; i++) { const xx = x + 34 - (i + 1) * 17; g.quadraticCurveTo(xx + 8, fy + 40 + Math.sin(t * 4 + i) * 6, xx, fy + 54); }
+  g.closePath(); g.fill();
+  g.globalAlpha = 0.9; g.fillStyle = '#4b5d73'; g.beginPath(); g.arc(x - 9, fy - 30, 3, 0, 7); g.arc(x + 9, fy - 30, 3, 0, 7); g.fill();
+  g.strokeStyle = '#4b5d73'; g.lineWidth = 2; g.beginPath(); g.arc(x - 9, fy - 30, 7, 0, 7); g.moveTo(x + 16, fy - 30); g.arc(x + 9, fy - 30, 7, 0, 7); g.moveTo(x - 2, fy - 30); g.lineTo(x + 2, fy - 30); g.stroke(); // 안경
+  g.fillStyle = 'rgba(120,90,60,.8)'; g.fillRect(x + 12, fy - 2, 24, 30); g.fillStyle = 'rgba(240,230,200,.8)'; g.fillRect(x + 14, fy, 20, 26); // 책
+  g.restore();
+  g.save(); g.font = '700 14px "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(220,235,255,.9)'; g.fillText('빈스 교수 (유령)', x, fy + 76); g.restore();
+}
+
+function slotPos(k) {
+  const per = 28, row = Math.floor(k / per) % 5, col = k % per;
+  return { x: 60 + col * 27 + (row % 2) * 13 + (hashf(k) - 0.5) * 6, y: 692 - row * 14 };
+}
+
+// 학생 토큰. 서 있기·걷기·졸기·눕기
+function drawStudent(g, s, t, opt = {}) {
+  const h = houseOf(s.house); const skin = SKIN_TONES[s.id % SKIN_TONES.length]; const hair = HAIR[(s.id * 7 + 3) % HAIR.length];
+  const sc = opt.scale || (s.player ? 1.15 : 0.92);
+  if (s.state === 'asleep' || s.state === 'carry') {
+    let x, y, rot = Math.PI / 2 * (s.id % 2 ? 1 : -1);
+    const p = slotPos(s.slot);
+    if (s.state === 'carry') {
+      const k = 1 - Math.max(0, s.carryT) / CFG.carry; const e = k * k * (3 - 2 * k);
+      x = s.fromX + (p.x - s.fromX) * e; y = s.fromY + (p.y - s.fromY) * e - Math.sin(e * Math.PI) * 90; rot *= e;
+      g.save(); g.fillStyle = 'rgba(200,225,255,.5)'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(x + Math.sin(t * 9 + i * 2) * 14, y - 10 + Math.cos(t * 7 + i) * 10, 2, 0, 7); g.fill(); } g.restore();
+    } else { x = p.x; y = p.y; }
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(0.8, 0.8);
+    bodyShape(g, h, skin, hair, 0, true, 0, s.player);
+    g.restore();
+    if (s.state === 'asleep' && (s.player || hashf(s.id) < 0.35)) zz(g, x + 6, y - 14, t + s.id, s.player ? 1 : 0.6);
+    if (s.player) { label(g, x, y - 26, '나', true); }
+    return;
+  }
+  const x = s.x, y = s.y - s.z;
+  // 그림자
+  g.save(); g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(s.x, s.y + 1, 11 * sc * (1 - Math.min(0.5, s.z / 200)), 3.5 * sc, 0, 0, 7); g.fill(); g.restore();
+  if (s.player) { g.save(); g.strokeStyle = '#ffd86a'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(s.x, s.y + 1, 17, 5.5, 0, 0, 7); g.stroke(); g.restore(); }
+  const doze = s.state === 'doze';
+  const walk = s.walking && !doze ? Math.sin(t * 14 + s.id) : 0;
+  const tilt = doze ? Math.sin(t * 2.2 + s.id) * 0.32 : 0;
+  g.save(); g.translate(x, y); g.scale(sc * (s.face < 0 ? -1 : 1), sc);
+  bodyShape(g, h, skin, hair, walk, doze, tilt, s.player);
+  g.restore();
+  if (doze) zz(g, x + 10, y - 44 * sc, t + s.id, 1);
+  if (s.player) label(g, x, y - 52 * sc - 8 + Math.sin(t * 4) * 2, s.name, true);
+  else if (opt.labels) label(g, x, y - 48 * sc, s.name, false);
+}
+
+function bodyShape(g, h, skin, hair, walk, closed, tilt, me) {
+  // 다리
+  g.strokeStyle = '#2a2326'; g.lineWidth = 4; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-4, -8); g.lineTo(-4 + walk * 4, 0); g.moveTo(4, -8); g.lineTo(4 - walk * 4, 0); g.stroke();
+  // 로브
+  g.fillStyle = h.c1; g.beginPath(); g.moveTo(-8, -32); g.lineTo(8, -32); g.lineTo(12, -6); g.lineTo(-12, -6); g.closePath(); g.fill();
+  g.fillStyle = h.c2; g.fillRect(-2, -32, 4, 26); // 넥타이·안감
+  if (me) { g.strokeStyle = '#ffd86a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-8, -32); g.lineTo(8, -32); g.lineTo(12, -6); g.lineTo(-12, -6); g.closePath(); g.stroke(); }
+  // 머리
+  g.save(); g.translate(0, -33); g.rotate(tilt);
+  g.fillStyle = skin; g.beginPath(); g.arc(0, -10, 10, 0, 7); g.fill();
+  g.fillStyle = hair; g.beginPath(); g.arc(0, -12, 10.5, Math.PI * 1.02, Math.PI * 1.98); g.fill();
+  g.fillStyle = '#2a2326'; g.strokeStyle = '#2a2326'; g.lineWidth = 1.6;
+  if (closed) { g.beginPath(); g.moveTo(1, -9); g.lineTo(5, -9); g.moveTo(-6, -9); g.lineTo(-2, -9); g.stroke(); }
+  else { g.beginPath(); g.arc(3.5, -9, 1.6, 0, 7); g.arc(-3, -9, 1.6, 0, 7); g.fill(); }
+  g.restore();
+}
+
+function zz(g, x, y, t, a) {
+  g.save(); g.font = '700 14px Gaegu, cursive'; g.fillStyle = `rgba(200,220,255,${0.85 * a})`;
+  for (let i = 0; i < 3; i++) { const ph = ((t * 0.6 + i / 3) % 1); g.globalAlpha = (1 - ph) * a; g.font = `700 ${10 + i * 4}px Gaegu, cursive`; g.fillText('z', x + ph * 14 + i * 3, y - ph * 22 - i * 4); }
+  g.restore();
+}
+
+function label(g, x, y, txt, me) {
+  g.save(); g.font = (me ? '700 14px' : '600 11px') + ' "Noto Sans KR", sans-serif'; g.textAlign = 'center';
+  const w = g.measureText(txt).width + 12;
+  g.fillStyle = me ? 'rgba(40,28,6,.85)' : 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(x - w / 2, y - 15, w, 19, 6); g.fill();
+  g.fillStyle = me ? '#ffd86a' : '#eee'; g.fillText(txt, x, y - 1);
+  if (me) { g.beginPath(); g.moveTo(x - 5, y + 4); g.lineTo(x + 5, y + 4); g.lineTo(x, y + 10); g.closePath(); g.fillStyle = '#ffd86a'; g.fill(); }
+  g.restore();
+}
+
+// 로비 그림
+function drawHeroScene(g, W, H, t) {
+  g.fillStyle = '#3a3238'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#6e4f36'; g.fillRect(0, H * 0.62, W, H * 0.38);
+  g.fillStyle = 'rgba(90,170,255,.22)'; g.fillRect(20, H * 0.62, W / 2 - 50, H * 0.38);
+  g.fillStyle = 'rgba(255,110,90,.22)'; g.fillRect(W / 2 + 30, H * 0.62, W / 2 - 50, H * 0.38);
+  g.fillStyle = 'rgba(240,200,80,.4)'; g.fillRect(W / 2 - 30, H * 0.62, 60, H * 0.38);
+  g.lineWidth = 10; g.lineCap = 'round'; g.strokeStyle = '#8cc8ff'; g.beginPath(); g.arc(W * 0.22, H * 0.35, 38, 0, 7); g.stroke();
+  g.strokeStyle = '#ff8a74'; g.beginPath(); g.moveTo(W * 0.78 - 32, H * 0.35 - 32); g.lineTo(W * 0.78 + 32, H * 0.35 + 32); g.moveTo(W * 0.78 + 32, H * 0.35 - 32); g.lineTo(W * 0.78 - 32, H * 0.35 + 32); g.stroke();
+  drawBinns(g, W / 2, H * 0.3, t);
+  const fake = (id, x, y, state, house, face) => ({ id, x, y, z: 0, face, walking: false, state, house, player: false, slot: 0, name: '' });
+  for (let i = 0; i < 9; i++) drawStudent(g, fake(i, 50 + i * 30 + hashf(i) * 10, H * 0.83 + hashf(i + 2) * 30, 'awake', HOUSES[i % 4].id, 1), t, { scale: 1.05 });
+  for (let i = 0; i < 6; i++) drawStudent(g, fake(i + 20, W / 2 + 60 + i * 36 + hashf(i) * 10, H * 0.83 + hashf(i + 5) * 30, i < 4 ? 'doze' : 'awake', HOUSES[(i + 1) % 4].id, -1), t, { scale: 1.05 });
+}
+
+// ===== 화면과 조작 =====
+const $ = id => document.getElementById(id);
+function fit() { const st = $('stage'); const k = Math.min(innerWidth / 1280, innerHeight / 720); st.style.transform = `scale(${k})`; }
+addEventListener('resize', fit); fit();
+const showScreen = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---- 설정 (로비) ----
+const S = { house: 'g', att: 'open', speed: 1, entry: 10, mix: 'mixed', first: 'random', peek: false, auto: 'off' };
+function segButtons(el, items, get, set) {
+  el.innerHTML = items.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('');
+  const sync = () => { for (const b of el.children) b.classList.toggle('on', b.dataset.v === String(get())); };
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); sync(); lobbySync(); };
+  sync();
+}
+segButtons($('houseSeg'), HOUSES.map(h => [h.id, h.name]), () => S.house, v => S.house = v);
+segButtons($('attSeg'), [['open', '채우지 않은 출석 있음'], ['full', '주 5회 다 채움']], () => S.att, v => S.att = v);
+segButtons($('speedSeg'), [['1', '1배'], ['1.5', '1.5배'], ['2', '2배']], () => S.speed, v => S.speed = +v);
+segButtons($('entrySeg'), [['60', '60초 (기획서)'], ['10', '10초'], ['2', '바로']], () => S.entry, v => S.entry = +v);
+segButtons($('mixSeg'), [['mixed', '섞인 학생들 (가안)'], ['uniform', '모두 같음 (기획서 계산)']], () => S.mix, v => S.mix = v);
+segButtons($('firstSeg'), [['random', '무작위'], ['hp', '해리 포터'], ['maple', '메이플']], () => S.first, v => S.first = v);
+segButtons($('autoSeg'), [['off', '끔'], ['new', '처음'], ['hp', 'HP만'], ['maple', '메이플만'], ['avg', '보통'], ['pro', '고수']], () => S.auto, v => S.auto = v);
+$('peekChk').onchange = e => S.peek = e.target.checked;
+
+function nextSessionTime(d = new Date()) {
+  const m = d.getHours() * 60 + d.getMinutes() + 1; const nm = Math.ceil(m / CFG.sessionEvery) * CFG.sessionEvery;
+  const hh = Math.floor(nm / 60) % 24, mm = nm % 60; return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+function lobbySync() {
+  $('nextTime').textContent = nextSessionTime();
+  $('attNote').textContent = S.att === 'open'
+    ? '이번 회차를 끝내면 출석 1회로 세고, 맞힌 문제 수만큼 보상을 받아요.'
+    : '보상 없이 참여만 해요. 문제는 똑같이 풀 수 있어요.';
+  $('startBtn').textContent = S.auto === 'off' ? '교실 들어가기' : 'AI로 한 회차 보기';
+}
+lobbySync();
+
+// ---- 게임 상태 ----
+const cv = $('cv'); const DPR = Math.min(2, window.devicePixelRatio || 1);
+cv.width = 1280 * DPR; cv.height = 720 * DPR; const g = cv.getContext('2d');
+let bg = null, ST = null;
+const U = { paused: false, ff: false, endT: null, t: 0, sayT: 0, bannerT: 0, toastT: 0, fx: [], session: '', boardKey: '', resultShown: false, lastTier: null };
+const keys = {};
+
+function say(txt, sec = 3.2) { $('say').textContent = txt; $('say').classList.add('on'); U.sayT = sec; }
+function banner(html, sec = 1.8) { $('banner').innerHTML = html; $('banner').classList.add('on'); U.bannerT = sec; }
+function toast(txt) { $('toast').textContent = txt; $('toast').classList.add('on'); U.toastT = 1.6; }
+const me = () => ST && playerOf(ST);
+const meControls = () => { const p = me(); return p && !p.auto && p.state === 'awake' && !ST.over && !U.paused; };
+
+function startGame() {
+  if (!bg) bg = makeClassroom();
+  ST = newSession({
+    seed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0, n: CFG.capacity, entry: S.entry, first: S.first,
+    uniform: S.mix === 'uniform', player: { name: '나', house: S.house, auto: S.auto === 'off' ? null : S.auto },
+  });
+  U.paused = false; U.ff = false; U.endT = null; U.resultShown = false; U.fx = []; U.boardKey = ''; U.lastTier = tierOf(0);
+  U.session = nextSessionTime();
+  $('pause').hidden = true; $('ffBtn').textContent = '빨리 보기';
+  for (const k in keys) keys[k] = false;
+  showScreen('game'); say(pick(BINNS_LINES.entry));
+  $('banner').classList.remove('on');
+  try { cv.focus(); } catch (e) { }
+  hudUpdate();
+}
+
+function handleEvents() {
+  const p = me();
+  for (const e of ST.ev) {
+    if (e.type === 'ask') {
+      say(e.qi === CFG.questions - 1 ? '마지막 문제입니다.' : e.qi === 15 ? '이제부터 어려운 문제입니다.' : pick(BINNS_LINES.ask), 2.6);
+      if (e.qi === 0 && p && p.state === 'awake') banner('1번 문제<small>O 구역이나 X 구역으로 걸어가세요</small>', 1.6);
+    } else if (e.type === 'judge') {
+      const q = ST.qs[e.qi];
+      say(e.after === 0 ? BINNS_LINES.allAsleep[0] : pick(BINNS_LINES.reveal), 3);
+      if (p && p.sleptQ === e.qi) {
+        const where = p.wrongZone === 'line' ? '가운데 선 위에 있었어요' : p.wrongZone === 'out' ? '구역 밖에 있었어요' : `정답은 ${q.a}였어요`;
+        banner(`꾸벅… 잠들었어요 zZ<small>${where} · 맞힌 문제 ${p.correct}개, 보상은 그대로 받아요</small>`, 3.2);
+      } else if (p && p.state === 'awake') {
+        const t = tierOf(p.correct);
+        if (p.correct === CFG.questions) banner(`20문제 모두 정답!<small>끝까지 깨어 있었어요</small>`, 3);
+        else if (t !== U.lastTier) banner(`정답! 보상 구간 올라감<small>맞힌 문제 ${p.correct}개 · 기숙사 점수 ${t.house}</small>`, 2);
+        else banner(`정답!<small>깨어 있는 학생 ${e.after}명</small>`, 1.4);
+        U.lastTier = t;
+      }
+    } else if (e.type === 'tele') {
+      const s = ST.students[e.id];
+      for (const x of [e.from, e.to]) for (let i = 0; i < 8; i++) U.fx.push({ x: x + (Math.random() - 0.5) * 24, y: s.y - 20 - Math.random() * 30, vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 60, life: 0.5, max: 0.5 });
+    } else if (e.type === 'end') {
+      say(e.reason === 'allAsleep' ? BINNS_LINES.allAsleep[0] : pick(BINNS_LINES.end), 4);
+      const surv = ST.hist.length ? ST.hist[ST.hist.length - 1].after : 0;
+      if (!(p && p.correct === CFG.questions)) banner(`수업 끝<small>끝까지 깨어 있던 학생 ${surv}명</small>`, 2.4);
+      U.endT = 2.6;
+    }
+  }
+  ST.ev.length = 0;
+}
+
+// ---- 진행 ----
+function update(dt) {
+  U.t += dt;
+  if (U.sayT > 0 && (U.sayT -= dt) <= 0) $('say').classList.remove('on');
+  if (U.bannerT > 0 && (U.bannerT -= dt) <= 0) $('banner').classList.remove('on');
+  if (U.toastT > 0 && (U.toastT -= dt) <= 0) $('toast').classList.remove('on');
+  if (!ST || U.paused || !$('game').classList.contains('on')) return;
+  let sdt = dt * S.speed * (U.ff ? 4 : 1);
+  const inp = ST.input;
+  inp.dir = meControls() ? ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0) : 0;
+  while (sdt > 1e-6 && !ST.over) { const h = Math.min(sdt, 1 / 60); stepSession(ST, h); handleEvents(); sdt -= h; }
+  if (ST.over) handleEvents();
+  for (const f of U.fx) { f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt; }
+  U.fx = U.fx.filter(f => f.life > 0);
+  if (U.endT != null && (U.endT -= dt) <= 0 && !U.resultShown) showResult();
+}
+
+// ---- HUD ----
+function setText(id, v) { const el = $(id); const s = String(v); if (el.textContent !== s) el.textContent = s; }
+function hudUpdate() {
+  if (!ST) return;
+  const p = me(); const q = curQ(ST);
+  setText('hSession', U.session);
+  setText('hQ', ST.phase === 'entry' ? `입장 중 · 시작까지 ${Math.max(0, Math.ceil(ST.phaseT))}초` : ST.over ? '수업 끝' : `문제 ${ST.qi + 1} / ${CFG.questions}`);
+  const f = $('hField'); const fv = q && !ST.over ? FIELDS[q.f].name : ''; setText('hField', fv); f.className = 'chip ' + (q ? q.f : '');
+  setText('hDiff', q && !ST.over ? DIFF[q.d].name : '');
+  setText('hAwake', awakeCount(ST)); setText('hPresent', `/ ${presentCount(ST)}`);
+  let sleeping = 0; for (const s of ST.students) if (s.state === 'asleep' || s.state === 'carry') sleeping++;
+  setText('hSleep', sleeping);
+  const mine = p ? p.correct : 0; const tier = tierOf(mine);
+  setText('hMine', mine); setText('hTier', `보상 구간 ${tier.min}~${tier.max} · 기숙사 점수 ${tier.house}`);
+  const bar = $('tierBar');
+  if (bar.children.length !== CFG.questions) bar.innerHTML = Array.from({ length: CFG.questions }, (_, i) => `<i class="${(i + 1) % 5 === 0 ? 'cut' : ''}"></i>`).join('');
+  for (let i = 0; i < CFG.questions; i++) { const c = bar.children[i]; c.classList.toggle('on', i < mine); c.classList.toggle('lost', !!p && p.sleptQ >= 0 && i >= mine); }
+  // 타이머
+  const tm = $('timer');
+  let num, frac;
+  if (ST.phase === 'ask') { num = Math.max(0, Math.ceil(ST.phaseT)); frac = ST.phaseT / CFG.askTime; }
+  else if (ST.phase === 'entry') { num = Math.max(0, Math.ceil(ST.phaseT)); frac = 1; }
+  else { num = 0; frac = 0; }
+  setText('tNum', num); tm.style.setProperty('--p', (Math.max(0, Math.min(1, frac)) * 100).toFixed(1) + '%');
+  tm.classList.toggle('low', ST.phase === 'ask' && ST.phaseT <= 3); tm.classList.toggle('off', ST.phase !== 'ask');
+  // 칠판
+  let key, top = '', main = '', sub = '', ans = false, peek = '';
+  if (ST.phase === 'entry') { key = 'entry'; top = '마법의 역사 · 보충 수업'; main = '곧 수업을 시작합니다'; sub = '틀리면 잠들어요. 끝까지 깨어 있어 보세요'; }
+  else if (ST.over) { const surv = ST.hist.length ? ST.hist[ST.hist.length - 1].after : 0; key = 'end'; top = '오늘 수업 끝'; main = '수고했어요'; sub = `끝까지 깨어 있던 학생 ${surv}명`; }
+  else {
+    top = `${ST.qi + 1}번 문제 · ${FIELDS[q.f].name} · ${DIFF[q.d].name}`;
+    if (ST.phase === 'reveal') { key = 'r' + ST.qi; ans = true; main = `정답 <span class="${q.a === 'O' ? 'o' : 'x'}">${q.a}</span>`; sub = q.why; }
+    else { key = 'a' + ST.qi + S.peek; main = esc(q.q); if (S.peek) peek = `정답 ${q.a}`; }
+  }
+  if (key !== U.boardKey) {
+    U.boardKey = key; $('bTop').textContent = top; $('bMain').innerHTML = main; $('bMain').classList.toggle('ans', ans); $('bSub').textContent = sub; $('bPeek').textContent = peek;
+    if (!ans && main.length > 34) $('bMain').style.fontSize = main.length > 46 ? '25px' : '29px'; else $('bMain').style.fontSize = '';
+  }
+  // 조작 칸
+  const asleep = p && p.state !== 'awake';
+  $('leaveBtn').hidden = !(asleep || ST.over); $('ffBtn').hidden = !(asleep && !ST.over);
+  $('goO').hidden = $('goX').hidden = !!asleep || !p || p.auto;
+  setText('teleCd', p && p.teleCd > 0 ? `${p.teleCd.toFixed(1)}초` : '준비');
+}
+
+// ---- 그리기 ----
+function render() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!bg) bg = makeClassroom();
+  g.drawImage(bg, 0, 0, 1280, 720);
+  const q = curQ(ST);
+  drawZones(g, ST.phase === 'reveal' && !!q, q && q.a, U.t);
+  drawBinns(g, 200, 150, U.t);
+  const list = ST.students.filter(s => s.present);
+  for (const s of list) if (s.state === 'asleep') drawStudent(g, s, U.t);
+  const stand = list.filter(s => s.state === 'awake' || s.state === 'doze').sort((a, b) => a.y - b.y);
+  for (const s of stand) drawStudent(g, s, U.t);
+  for (const s of list) if (s.state === 'carry') drawStudent(g, s, U.t);
+  const p = me(); if (p && p.state === 'awake') drawStudent(g, p, U.t); // 내 캐릭터는 늘 맨 앞에
+  g.save(); for (const f of U.fx) { g.globalAlpha = Math.max(0, f.life / f.max); g.fillStyle = '#bfe3ff'; g.beginPath(); g.arc(f.x, f.y, 3, 0, 7); g.fill(); } g.restore();
+}
+
+// ---- 결과 ----
+function showResult() {
+  if (!ST) return;
+  U.resultShown = true; U.endT = null;
+  const p = me(); const att = S.att === 'open'; const r = resultOf(ST, p, att);
+  const h = houseOf(S.house);
+  $('resHead').innerHTML = `<span class="grade">${r.grade}</span><div>${GRADES[r.grade]}<small>맞힌 문제 ${r.tier.min === r.tier.max ? r.tier.min : r.tier.min + '~' + r.tier.max} 구간 · 요일 수업 성적표와 같은 크기</small></div>`;
+  $('resScore').innerHTML = `맞힌 문제 <b>${r.correct}</b> / ${CFG.questions} · ${r.present}명 중 ${r.same > 1 ? '공동 ' : ''}<b>${r.rank}</b>등${r.same > 1 ? ` (${r.same}명)` : ''}`;
+  $('resTable').innerHTML = '<tr><th>맞힌 문제</th><th>성적</th><th>이벤트 재화</th><th>기숙사 점수</th></tr>' +
+    TIERS.map(t => `<tr class="${t === r.tier ? 'me' : ''}"><td>${t.min === t.max ? t.min + ' (전부)' : t.min + '~' + t.max}</td><td>${t.grade} ${GRADES[t.grade]}</td><td>${t.coin}</td><td>${t.house}</td></tr>`).join('');
+  if (r.allCorrect) $('resSlept').innerHTML = '<b>20문제를 모두 맞혔어요.</b> 빈스 교수 앞에서도 끝까지 깨어 있었어요.';
+  else if (r.sleptQ >= 0) {
+    const q = ST.qs[r.sleptQ]; const where = r.wrongZone === 'line' ? '가운데 선 위' : r.wrongZone === 'out' ? '구역 밖' : `${r.wrongZone} 구역`;
+    $('resSlept').innerHTML = `<b>${r.sleptQ + 1}번</b> ${FIELDS[q.f].name} 문제(${DIFF[q.d].name})에서 잠들었어요. 「${esc(q.q)}」 정답 <b>${q.a}</b> · 내 자리 ${where}`;
+  } else $('resSlept').textContent = '아직 깨어 있는 채로 나왔어요.';
+  const rw = $('resReward');
+  if (att) {
+    rw.innerHTML = `<div>이벤트 재화 <b>+${r.reward.coin}</b></div><div>기숙사 점수 <b>+${r.reward.house}</b> (${h.name})</div><div>수업 도장 <b>1개</b> · 출석 <b>1회</b>로 세요</div>` +
+      (r.reward.title ? `<div class="title">칭호 '${TITLE_ALL}' (처음 20문제를 모두 맞혔을 때)</div>` : '') +
+      `<div class="note">프로토라 실제로 주지는 않아요. 보충 수업 보상은 이번 주 채우지 않은 출석 수만큼만 받을 수 있어요.</div>`;
+  } else {
+    rw.innerHTML = `<div><b>이번 주 출석을 다 채워서 보상 없이 참여했어요.</b></div><div class="note">채우지 않은 출석이 있었다면: 이벤트 재화 ${r.tier.coin}, 기숙사 점수 ${r.tier.house}, 수업 도장 1개, 출석 1회${r.allCorrect ? `, 칭호 '${TITLE_ALL}'` : ''}.</div>`;
+  }
+  drawChart(r);
+  showScreen('result');
+}
+
+function drawChart(r) {
+  const c = $('chartCv'); const x = c.getContext('2d'); if (!x) return;
+  const W = c.width, H = c.height; x.clearRect(0, 0, W, H);
+  const n = ST.hist.length ? ST.hist[0].before : presentCount(ST); const bw = (W - 40) / CFG.questions;
+  x.font = '11px "Noto Sans KR", sans-serif'; x.fillStyle = '#bdb4bf';
+  x.strokeStyle = 'rgba(244,241,230,.18)'; x.beginPath(); x.moveTo(30, H - 20); x.lineTo(W - 6, H - 20); x.stroke();
+  x.fillText(String(n), 2, 16); x.fillText('0', 18, H - 22);
+  for (let i = 0; i < CFG.questions; i++) {
+    const hh = ST.hist[i]; const bx = 34 + i * bw;
+    if (hh) {
+      const v = hh.after; const bh = Math.max(v ? 2 : 0, (H - 40) * v / Math.max(1, n));
+      x.fillStyle = r.sleptQ === i ? '#ff7f6a' : i < r.correct ? '#8fdc8a' : 'rgba(232,195,90,.75)';
+      x.fillRect(bx + 2, H - 20 - bh, bw - 4, bh);
+      x.fillStyle = '#f4f1e6'; x.textAlign = 'center'; x.fillText(String(v), bx + bw / 2, H - 24 - bh); x.textAlign = 'left';
+    }
+    if ((i + 1) % 5 === 0 || i === 0) { x.fillStyle = '#bdb4bf'; x.textAlign = 'center'; x.fillText(String(i + 1), bx + bw / 2, H - 6); x.textAlign = 'left'; }
+  }
+  const at10 = ST.hist[9] ? ST.hist[9].after : null; const fin = ST.over && ST.hist.length ? ST.hist[ST.hist.length - 1].after : null;
+  $('chartNote').textContent = (at10 != null ? `10번까지 깨어 있던 학생 ${at10}명` : '아직 10번 문제 전이에요') +
+    (fin != null ? ` · 끝까지 깨어 있던 학생 ${fin}명` : ' · 내가 나온 뒤에도 수업은 계속돼요 (지금까지 기록)') + ' · 초록은 내가 맞힌 문제, 빨강은 잠든 문제';
+}
+
+// ---- 입력 ----
+addEventListener('keydown', e => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'AltLeft', 'AltRight'].includes(e.code)) e.preventDefault();
+  if (!$('game').classList.contains('on')) return;
+  keys[e.code] = true;
+  if (e.code === 'Escape') { togglePause(); return; }
+  if (U.paused || !ST) return;
+  if (!meControls()) return;
+  if ((e.code === 'Space' || e.code === 'AltLeft' || e.code === 'AltRight' || e.code === 'ArrowUp') && !e.repeat) ST.input.jump = true;
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) ST.input.tele = true;
+  if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) toast('교실에서는 공격 스킬을 쓸 수 없어요');
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+function toStage(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / (r.width || 1280) * 1280, y: (e.clientY - r.top) / (r.height || 720) * 720 }; }
+cv.addEventListener('pointerdown', e => {
+  try { cv.focus(); } catch (er) { }
+  if (!meControls()) return;
+  const m = toStage(e); if (m.y > 250 && m.y < 615) ST.input.tx = m.x;
+});
+$('goO').onclick = () => { if (meControls()) ST.input.tx = CFG.line[0] - 90; };
+$('goX').onclick = () => { if (meControls()) ST.input.tx = CFG.line[1] + 90; };
+$('ffBtn').onclick = () => { U.ff = !U.ff; $('ffBtn').textContent = U.ff ? '보통 속도' : '빨리 보기'; };
+$('leaveBtn').onclick = () => showResult();
+function togglePause() { if (!ST || ST.over || U.resultShown) return; U.paused = !U.paused; $('pause').hidden = !U.paused; for (const k in keys) keys[k] = false; }
+$('resumeBtn').onclick = () => togglePause();
+$('quitBtn').onclick = () => { U.paused = false; $('pause').hidden = true; ST = null; showScreen('lobby'); lobbySync(); };
+$('startBtn').onclick = () => startGame();
+$('againBtn').onclick = () => startGame();
+$('exitBtn').onclick = () => { ST = null; showScreen('lobby'); lobbySync(); };
+function focusCheck() { const on = $('game').classList.contains('on') && !document.hasFocus(); $('focusHint').hidden = !on; }
+addEventListener('focus', focusCheck); addEventListener('blur', focusCheck);
+
+// ---- 루프 ----
+const heroG = $('heroCv').getContext('2d');
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  try {
+    update(dt);
+    if ($('game').classList.contains('on') && ST) { render(); hudUpdate(); }
+    else if ($('lobby').classList.contains('on') && heroG) drawHeroScene(heroG, 680, 230, U.t);
+  } catch (err) { console.error(err); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// 테스트용 읽기 창 (헤드리스 플레이 테스트가 상태를 확인할 때만 씀)
+window.__proto = { get state() { return ST; }, get settings() { return S; } };
+
+}
+</script>
+</body>
+</html>
